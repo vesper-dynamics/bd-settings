@@ -1,0 +1,27 @@
+[package]
+name = "bd-settings"
+version = "0.5.0-dev"
+edition = "2024"
+license = "MIT"
+publish = false
+description = "Native Baby Dragon Control Center for explicit shared settings and system controls"
+repository = "https://github.com/vesper-dynamics/bd-settings"
+
+[dependencies]
+bd-gui = { version = "=0.5.0-dev", path = "../bd-gui" }
+bd-theme = { version = "=0.5.0-dev", path = "../bd-theme", features = ["settings"] }
+bd-fetch = { version = "=0.5.0-dev", path = "../bd-fetch" }
+gpui = "=0.3.0"
+gpui_platform = { version = "=0.3.0", features = ["x11", "wayland", "font-kit"] }
+
+[dev-dependencies]
+wayland-client = "=0.31.15"
+wayland-protocols-wlr = { version = "=0.3.12", features = ["client"] }
+image = { version = "=0.25.10", default-features = false, features = ["png"] }
+tempfile = "3"
+
+[lints.rust]
+unsafe_code = "forbid"
+unused_must_use = "deny"
+[profile.dev]
+debug = 0

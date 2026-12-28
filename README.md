@@ -1,0 +1,52 @@
+# bd-settings
+
+<img align="right" src="assets/repo-mark.svg" width="96" height="96" alt="Baby Dragon Control Center mark">
+
+**Baby Dragon Control Center** is the native GPUI settings hub for the
+[Baby Dragon desktop suite](https://github.com/vesper-dynamics/baby-dragon).
+
+```sh
+cargo build --locked
+./target/debug/bd-settings
+```
+
+- **Appearance** — all twelve shared bd-theme color palettes. Inspect swatches,
+  stage a draft, then explicitly Apply the palette. Other bd-gui applications
+  observe the same shared settings store.
+- **Display** — connected DRM connectors and advertised resolutions via
+  bd-fetch, reviewed native-session startup argv including requested refresh
+  rate and optional VRR. Copy a command without launching it or opening a seat.
+- **Audio** — list PipeWire/WirePlumber output devices, show the active default
+  sink's volume and mute state, review a change to its volume, mute or default
+  output. Explicit Apply verifies the reviewed device identity again.
+- **Connectivity** — NetworkManager connectivity and hardware/software Wi-Fi
+  radio state, BlueZ adapter power. Review then apply deliberate radio
+  changes through normal system policy; no pairing or silent elevation.
+- **Shortcuts** — built-in bd-compositor shortcuts and their purpose.
+
+UI font scaling, hot display mode changes, and shortcut editing are clearly
+read-only/not supported until their owning framework or compositor exposes a
+real shared configuration contract. Current scanout/refresh is not inferred
+from advertised sysfs modes. The typed startup rate and VRR are checked later
+by the native compositor before use; no display effect is applied by Settings.
+Do not use a display launch command in a running graphical session.
+
+The application uses `wpctl list`, inspect and get-volume where available,
+and the system bus via `busctl` with activation and interactive authorization
+disabled. No service manager is invoked, package installed, or host settings changed
+on startup. Audio/network actions affect the relevant live service across
+sessions, including Plasma; every effect requires a deliberate review and
+Apply. Read-only status can be refreshed independently. An unavailable or
+changed target is refused, and a timed-out write is not replayed. The app
+does not store device identities, addresses or service responses.
+
+## Verify
+
+`./scripts/check` checks formatting, strict Clippy, tests, documentation,
+desktop metadata, and each of the five headless synthetic settings pages.
+`./scripts/visual-smoke` renders an isolated private Wayland fixture.
+No actual host control is exercised. Read-only fixtures are also available
+with `bd-settings --fixture appearance` (or display, audio, connectivity,
+shortcuts).
+
+[Architecture](docs/architecture.md) · [Handoff](HANDOFF.md) · [Roadmap](ROADMAP.md)

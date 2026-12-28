@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Baby Dragon Control Center
+GenericName=System Settings
+Comment=Configure shared Baby Dragon appearance and review system controls
+Exec=bd-settings
+TryExec=bd-settings
+Icon=org.babydragon.settings
+Terminal=false
+Categories=Settings;
+Keywords=appearance;theme;display;audio;network;bluetooth;shortcuts;

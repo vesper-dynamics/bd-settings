@@ -1,0 +1,27 @@
+# Ownership and effects
+
+- `model`: reviewed typed intent, expected identity/state and validation.
+- `backend`: read-only observations, bounded literal-argv commands, and
+  mutations available solely via a reviewed intent. Output nodes are identified
+  by numeric PipeWire ID, serial and name; default and observed volume/mute are
+  rechecked. NetworkManager/BlueZ calls target unique D-Bus service owners,
+  and BlueZ additionally checks adapter path, address and power state.
+  The D-Bus call never requests interactive authorization. State comparison is
+  optimistic revalidation, not an OS transaction or a guarantee against a
+  concurrent external service change between check and apply. No auto-retry.
+- `display`: reuse bd-fetch connected displays; validate connector/device and
+  advertised resolution, parse explicitly typed refresh; construct literal
+  native-session argv. No live modeset, fake config or display persistence.
+- `view`: separate GPUI sections. Shared palette selection uses the actual
+  bd-gui broker and shared bd-theme store, only on explicit Apply. System
+  status reads and reviewed writes happen off the GUI thread; refresh uses
+  a read-only snapshot. Modal review rechecks stale target after confirmation.
+  Synthetic fixtures never use live services or settings writes.
+
+Service query output is bounded to 64 KiB per command with a fixed timeout,
+no shell interpretation and no stderr logs. The displayed audio names are
+local observations, never persisted. Bluetooth addresses are only retained
+in memory to distinguish adapter identity, never shown. Wi-Fi/adapter
+operations may affect other sessions and are clearly labeled system-wide.
+The existing owner of a real setting must expose a real contract before
+Control Center claims to edit it.

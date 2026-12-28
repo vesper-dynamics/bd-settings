@@ -1,0 +1,184 @@
+//! Private draft state; every system mutation is explicitly reviewed.
+mod appearance;
+mod chrome;
+mod display_page;
+mod system_pages;
+use bd_fetch::graphics::Display;
+use bd_gui::{DesktopTheme, TextField, interaction::ModalScope};
+use bd_settings::{
+    backend, display,
+    model::{Intent, Snapshot},
+};
+use gpui::{AppContext, Context, Entity, Window};
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum Page {
+    Appearance,
+    Display,
+    Audio,
+    Connectivity,
+    Shortcuts,
+}
+impl Page {
+    pub const ALL: [Self; 5] = [
+        Self::Appearance,
+        Self::Display,
+        Self::Audio,
+        Self::Connectivity,
+        Self::Shortcuts,
+    ];
+    pub fn parse(name: &str) -> Option<Self> {
+        Self::ALL
+            .into_iter()
+            .find(|p| p.name().eq_ignore_ascii_case(name))
+    }
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Appearance => "Appearance",
+            Self::Display => "Display",
+            Self::Audio => "Audio",
+            Self::Connectivity => "Connectivity",
+            Self::Shortcuts => "Shortcuts",
+        }
+    }
+    pub fn detail(self) -> &'static str {
+        match self {
+            Self::Appearance => "Shared app palettes",
+            Self::Display => "Native session startup",
+            Self::Audio => "PipeWire / WirePlumber",
+            Self::Connectivity => "Wi-Fi & Bluetooth",
+            Self::Shortcuts => "Compositor keybindings",
+        }
+    }
+}
+pub struct ControlCenter {
+    pub page: Page,
+    pub fixture: bool,
+    pub busy: bool,
+    pub status: String,
+    pub theme_draft: DesktopTheme,
+    pub theme_before: DesktopTheme,
+    pub displays: Vec<Display>,
+    pub connector: usize,
+    pub resolution: usize,
+    pub refresh: Entity<TextField>,
+    pub vrr: bool,
+    pub volume: Entity<TextField>,
+    pub sample: Snapshot,
+    pub pending: Option<Intent>,
+    pub modal: ModalScope,
+}
+impl ControlCenter {
+    pub fn new(page: Page, fixture: bool, cx: &mut Context<Self>) -> Self {
+        let refresh =
+            cx.new(|cx| TextField::new("Refresh rate", "Hz", "60", 16, cx).expect("valid field"));
+        let volume =
+            cx.new(|cx| TextField::new("Volume percent", "0–100", "", 4, cx).expect("valid field"));
+        cx.observe(&refresh, |_, _, cx| cx.notify()).detach();
+        cx.observe(&volume, |_, _, cx| cx.notify()).detach();
+        let mut view = Self {
+            page,
+            fixture,
+            busy: false,
+            status: "No changes applied automatically.".into(),
+            theme_draft: bd_gui::active_theme(),
+            theme_before: bd_gui::active_theme(),
+            displays: vec![],
+            connector: 0,
+            resolution: 0,
+            refresh,
+            vrr: false,
+            volume,
+            sample: Snapshot::default(),
+            pending: None,
+            modal: ModalScope::new(cx),
+        };
+        if fixture {
+            view.displays = display::fixture();
+            view.accept(bd_settings::model::fixture(), cx);
+        } else {
+            view.refresh(cx);
+        }
+        view
+    }
+    fn accept(&mut self, sample: Snapshot, cx: &mut Context<Self>) {
+        let value = sample
+            .audio
+            .as_ref()
+            .map_or(String::new(), |a| a.volume.min(100).to_string());
+        self.sample = sample;
+        self.volume.update(cx, |field, cx| {
+            let _ = field.set_text(value, cx);
+        });
+        cx.notify();
+    }
+    pub fn refresh(&mut self, cx: &mut Context<Self>) {
+        if self.fixture || self.busy || self.pending.is_some() {
+            return;
+        }
+        self.busy = true;
+        cx.spawn(async move |weak, cx| {
+            let (sample, displays) = cx
+                .background_executor()
+                .spawn(async move { (backend::read(), display::discover()) })
+                .await;
+            let _ = weak.update(cx, |view, cx| {
+                view.accept(sample, cx);
+                view.displays = displays;
+                view.connector = 0;
+                view.resolution = 0;
+                view.busy = false;
+                view.status = "Read observations refreshed. No changes made.".into();
+                cx.notify();
+            });
+        })
+        .detach();
+        cx.notify();
+    }
+    pub fn review(&mut self, pending: Intent, w: &mut Window, cx: &mut Context<Self>) {
+        if self.busy || self.pending.is_some() {
+            return;
+        }
+        self.pending = Some(pending);
+        self.modal.open(w, cx);
+        cx.notify();
+    }
+    pub fn cancel(&mut self, w: &mut Window, cx: &mut Context<Self>) {
+        self.pending = None;
+        self.modal.close(w, cx);
+        cx.notify();
+    }
+    pub fn apply(&mut self, w: &mut Window, cx: &mut Context<Self>) {
+        if self.fixture || self.busy {
+            return;
+        }
+        let Some(intent) = self.pending.take() else {
+            return;
+        };
+        self.modal.close(w, cx);
+        self.busy = true;
+        cx.spawn(async move |weak, cx| {
+            let (result, sample) = cx
+                .background_executor()
+                .spawn(async move {
+                    let result = backend::apply(&intent);
+                    (result, backend::read())
+                })
+                .await;
+            let _ = weak.update(cx, |v, cx| {
+                v.accept(sample, cx);
+                v.busy = false;
+                v.status = match result {
+                    Ok(()) => {
+                        "Reviewed request sent. Read refreshed state to verify service result."
+                            .into()
+                    }
+                    Err(e) => e.into(),
+                };
+                cx.notify();
+            });
+        })
+        .detach();
+        cx.notify();
+    }
+}

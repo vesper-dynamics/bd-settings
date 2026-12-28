@@ -1,0 +1,19 @@
+#!/bin/sh
+set -eu
+cd "$(dirname "$0")/.."
+cargo fmt --all --check
+cargo check --locked --all-targets
+cargo clippy --locked --all-targets -- -D warnings
+cargo test --locked
+cargo build --locked
+RUSTDOCFLAGS="${RUSTDOCFLAGS:-} -D warnings" cargo doc --locked --no-deps
+target=${CARGO_TARGET_DIR:-target}
+tmp=$(mktemp -d /tmp/bd-settings-check.XXXXXX)
+trap 'rm -r -- "$tmp"' EXIT
+mkdir -p "$tmp"/home "$tmp"/config "$tmp"/cache "$tmp"/data "$tmp"/run
+chmod 700 "$tmp/run"
+for page in appearance display audio connectivity shortcuts; do
+ env -i PATH=/usr/bin:/bin HOME="$tmp/home" XDG_CONFIG_HOME="$tmp/config" XDG_CACHE_HOME="$tmp/cache" XDG_DATA_HOME="$tmp/data" XDG_RUNTIME_DIR="$tmp/run" LIBGL_ALWAYS_SOFTWARE=1 timeout 15s "$target/debug/bd-settings" --headless-check "$page"
+done
+if command -v desktop-file-validate >/dev/null; then desktop-file-validate assets/org.babydragon.settings.desktop; fi
+test ! -e "$tmp/config/baby-dragon/settings.json"
