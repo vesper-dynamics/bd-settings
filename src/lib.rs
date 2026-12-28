@@ -2,3 +2,4 @@
 pub mod backend;
 pub mod display;
 pub mod model;
+pub mod shortcuts;

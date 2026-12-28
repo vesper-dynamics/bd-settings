@@ -15,5 +15,12 @@ chmod 700 "$tmp/run"
 for page in appearance display audio connectivity shortcuts; do
  env -i PATH=/usr/bin:/bin HOME="$tmp/home" XDG_CONFIG_HOME="$tmp/config" XDG_CACHE_HOME="$tmp/cache" XDG_DATA_HOME="$tmp/data" XDG_RUNTIME_DIR="$tmp/run" LIBGL_ALWAYS_SOFTWARE=1 timeout 15s "$target/debug/bd-settings" --headless-check "$page"
 done
+comp=${BD_COMPOSITOR_BIN:-../bd-compositor/target/debug/bd-compositor}
+if [ -x "$comp" ] && "$comp" --describe-shortcuts >/dev/null 2>&1; then
+ comp=$(realpath "$comp")
+ BD_SETTINGS_SHORTCUT_CHECK=private BD_COMPOSITOR_BIN="$comp" XDG_CONFIG_HOME="$tmp/config" cargo run --locked --quiet --example shortcut_check
+else
+ echo "SKIP actual shortcut CLI integration (shortcut-aware compositor not built)"
+fi
 if command -v desktop-file-validate >/dev/null; then desktop-file-validate assets/org.babydragon.settings.desktop; fi
 test ! -e "$tmp/config/baby-dragon/settings.json"

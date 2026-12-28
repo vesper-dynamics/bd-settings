@@ -8,7 +8,7 @@ use gpui::{Context, Div, div, prelude::*, px};
 
 fn note(message: &str) -> Div {
     div()
-        .text_size(px(12.))
+        .text_size(bd_gui::scale_font(px(12.)))
         .text_color(color(Role::Muted))
         .child(message.to_owned())
 }
@@ -47,7 +47,7 @@ impl ControlCenter {
                         .child(if default {
                             div()
                                 .text_color(color(Role::Accent))
-                                .text_size(px(12.))
+                                .text_size(bd_gui::scale_font(px(12.)))
                                 .child("Default")
                                 .into_any_element()
                         } else {
@@ -69,7 +69,7 @@ impl ControlCenter {
         };
         col().gap_3()
             .child(card().p_3().child(section_label("Default output")).child(a.default.name.clone())
-                .child(row().justify_between().child(div().text_size(px(26.)).child(format!("{}%",a.volume))).child(note(if a.muted {"Muted"} else {"Unmuted"})))
+                .child(row().justify_between().child(div().text_size(bd_gui::scale_font(px(26.))).child(format!("{}%",a.volume))).child(note(if a.muted {"Muted"} else {"Unmuted"})))
                 .child(progress_bar(f32::from(a.volume)/100.,Role::Accent))
                 .child(row().gap_2().flex_wrap().child(div().w(px(110.)).child(self.volume.clone())).child("%")
                     .child(action_button("volume-review","Review volume",ButtonVariant::Primary,
@@ -140,23 +140,5 @@ impl ControlCenter {
             );
         }
         col().gap_3().child(network).child(bluetooth.child(note("A power change targets one reviewed adapter, may disconnect devices, and uses normal system policy. No pairing or credential access.")))
-    }
-    pub fn shortcuts_page(&self) -> Div {
-        let rows = [
-            ("Super + Space", "Open launcher"),
-            ("Super + Enter", "Launch terminal"),
-            ("Super + Q", "Close focused window"),
-            ("Super + F", "Toggle fullscreen"),
-            ("Alt + Tab", "Cycle windows"),
-            ("Super + Left / Right", "Snap window left / right"),
-            ("Super + Up / Down", "Maximize / minimize"),
-            ("Super + 1–4", "Switch workspace"),
-            ("Super + Shift + 1–4", "Move window to workspace"),
-            ("Ctrl + Alt + Esc", "Exit native session only"),
-            ("Ctrl + Alt + Fn", "Switch VT in native session"),
-        ];
-        card().p_3().child(section_label("Built-in bd-compositor bindings"))
-            .child(note("Read-only. The compositor has no runtime keybinding configuration yet. Launcher/terminal and native shortcuts require their corresponding backend or launch options."))
-            .children(rows.into_iter().map(|(key,action)|row().py_2().justify_between().child(action).child(bd_gui::kbd(key))))
     }
 }

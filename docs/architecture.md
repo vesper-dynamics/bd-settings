@@ -9,11 +9,18 @@
   The D-Bus call never requests interactive authorization. State comparison is
   optimistic revalidation, not an OS transaction or a guarantee against a
   concurrent external service change between check and apply. No auto-retry.
+- `shortcuts`: query the owning compositor's headless schema, check local
+  drafts against advertised actions/keys, review changes, then feed a private
+  temporary file to its authoritative validator. Require the normalized config
+  to equal the reviewed set. Stale original bytes, contended lock, unsupported
+  schema or malformed results refuse the save. Atomic replace only
+  `baby-dragon/shortcuts.json`; no live keymap or compositor is started.
 - `display`: reuse bd-fetch connected displays; validate connector/device and
   advertised resolution, parse explicitly typed refresh; construct literal
   native-session argv. No live modeset, fake config or display persistence.
-- `view`: separate GPUI sections. Shared palette selection uses the actual
-  bd-gui broker and shared bd-theme store, only on explicit Apply. System
+- `view`: separate GPUI sections. Shared palette and UI font scale selection uses the actual bd-gui broker
+  and shared bd-theme store, only on explicit Apply. Scale drafts preview text
+  without writing and only shared typography scales in watching apps. System
   status reads and reviewed writes happen off the GUI thread; refresh uses
   a read-only snapshot. Modal review rechecks stale target after confirmation.
   Synthetic fixtures never use live services or settings writes.

@@ -61,6 +61,9 @@ impl ControlCenter {
             })
     }
     fn dialog(&self, cx: &mut Context<Self>) -> Div {
+        if let Some(plan) = &self.pending_shortcuts {
+            return self.shortcut_dialog(plan, cx);
+        }
         self.modal.dialog("Apply reviewed change?",540.,col().gap_3()
             .child(self.pending.as_ref().map_or(String::new(),|i|i.description()))
             .child("This affects the live system service, not just the Baby Dragon window. The observed target is checked again before Apply.")
@@ -88,7 +91,7 @@ impl gpui::Render for ControlCenter {
             .bg(color(Role::Panel))
             .child(
                 div()
-                    .text_size(px(12.))
+                    .text_size(bd_gui::scale_font(px(12.)))
                     .text_color(color(Role::Muted))
                     .child("CONTROL CENTER"),
             );
@@ -99,10 +102,10 @@ impl gpui::Render for ControlCenter {
                     .child(
                         col()
                             .gap_1()
-                            .child(div().text_size(px(14.)).child(p.name()))
+                            .child(div().text_size(bd_gui::scale_font(px(14.))).child(p.name()))
                             .child(
                                 div()
-                                    .text_size(px(11.))
+                                    .text_size(bd_gui::scale_font(px(11.)))
                                     .text_color(color(Role::Muted))
                                     .child(p.detail()),
                             ),
@@ -118,13 +121,14 @@ impl gpui::Render for ControlCenter {
             Page::Display => self.display_page(cx),
             Page::Audio => self.audio_page(cx),
             Page::Connectivity => self.connectivity_page(cx),
-            Page::Shortcuts => self.shortcuts_page(),
+            Page::Shortcuts => self.shortcuts_page(cx),
         };
         keyboard_group(div().relative())
             .size_full()
             .flex()
             .flex_col()
             .bg(canvas_bg())
+            .text_size(bd_gui::scale_font(px(16.)))
             .text_color(color(Role::Body))
             .child(self.chrome(w))
             .child(divider_h())
@@ -143,10 +147,14 @@ impl gpui::Render for ControlCenter {
                                 .child(
                                     col()
                                         .gap_1()
-                                        .child(div().text_size(px(22.)).child(self.page.name()))
                                         .child(
                                             div()
-                                                .text_size(px(12.))
+                                                .text_size(bd_gui::scale_font(px(22.)))
+                                                .child(self.page.name()),
+                                        )
+                                        .child(
+                                            div()
+                                                .text_size(bd_gui::scale_font(px(12.)))
                                                 .text_color(color(Role::Muted))
                                                 .child(self.page.detail()),
                                         ),
@@ -185,13 +193,13 @@ impl gpui::Render for ControlCenter {
                     .child(
                         div()
                             .flex_1()
-                            .text_size(px(12.))
+                            .text_size(bd_gui::scale_font(px(12.)))
                             .text_color(color(Role::Muted))
                             .child(self.status.clone()),
                     )
                     .child(
                         div()
-                            .text_size(px(12.))
+                            .text_size(bd_gui::scale_font(px(12.)))
                             .text_color(color(Role::Accent))
                             .child(if self.fixture {
                                 "Synthetic fixture · read-only"

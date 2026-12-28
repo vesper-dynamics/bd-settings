@@ -11,8 +11,10 @@ cargo build --locked
 ```
 
 - **Appearance** — all twelve shared bd-theme color palettes. Inspect swatches,
-  stage a draft, then explicitly Apply the palette. Other bd-gui applications
-  observe the same shared settings store.
+  stage a draft, then explicitly Apply the palette or the UI font scale
+  (80–150%). Other bd-gui applications observe the same shared settings store.
+  Shared controls, title text, text fields and document line geometry scale
+  live; app-defined fixed pixels and terminal fonts do not implicitly change.
 - **Display** — connected DRM connectors and advertised resolutions via
   bd-fetch, reviewed native-session startup argv including requested refresh
   rate and optional VRR. Copy a command without launching it or opening a seat.
@@ -22,11 +24,17 @@ cargo build --locked
 - **Connectivity** — NetworkManager connectivity and hardware/software Wi-Fi
   radio state, BlueZ adapter power. Review then apply deliberate radio
   changes through normal system policy; no pairing or silent elevation.
-- **Shortcuts** — built-in bd-compositor shortcuts and their purpose.
+- **Shortcuts** — inspect the actual compositor-defined action/key schema,
+  edit a draft, reject conflicts, review the changed bindings, and Apply
+  only after bd-compositor validates and normalizes that set. Saves
+  `$XDG_CONFIG_HOME/baby-dragon/shortcuts.json` (or the normal HOME fallback)
+  for an explicitly restarted Baby Dragon session. Workspace, media and
+  VT/recovery keys remain immutable.
 
-UI font scaling, hot display mode changes, and shortcut editing are clearly
-read-only/not supported until their owning framework or compositor exposes a
-real shared configuration contract. Current scanout/refresh is not inferred
+Hot display mode changes remain preview-only until the compositor exposes
+a real live output configuration contract. The shortcut editor requires a
+shortcut-aware sibling or installed bd-compositor binary; no inferred schema
+is substituted when it is unavailable. Current scanout/refresh is not inferred
 from advertised sysfs modes. The typed startup rate and VRR are checked later
 by the native compositor before use; no display effect is applied by Settings.
 Do not use a display launch command in a running graphical session.

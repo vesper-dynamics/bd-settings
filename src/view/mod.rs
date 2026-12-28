@@ -2,14 +2,17 @@
 mod appearance;
 mod chrome;
 mod display_page;
+mod shortcut_page;
 mod system_pages;
 use bd_fetch::graphics::Display;
-use bd_gui::{DesktopTheme, TextField, interaction::ModalScope};
+use bd_gui::{DesktopTheme, FontScale, TextField, interaction::ModalScope};
+use bd_settings::shortcuts;
 use bd_settings::{
     backend, display,
     model::{Intent, Snapshot},
 };
 use gpui::{AppContext, Context, Entity, Window};
+use std::collections::BTreeMap;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum Page {
@@ -58,6 +61,8 @@ pub struct ControlCenter {
     pub status: String,
     pub theme_draft: DesktopTheme,
     pub theme_before: DesktopTheme,
+    pub scale_draft: FontScale,
+    pub scale_before: FontScale,
     pub displays: Vec<Display>,
     pub connector: usize,
     pub resolution: usize,
@@ -66,6 +71,9 @@ pub struct ControlCenter {
     pub volume: Entity<TextField>,
     pub sample: Snapshot,
     pub pending: Option<Intent>,
+    pub shortcut_state: Result<shortcuts::Loaded, String>,
+    pub shortcut_fields: BTreeMap<String, Entity<TextField>>,
+    pub pending_shortcuts: Option<shortcuts::Plan>,
     pub modal: ModalScope,
 }
 impl ControlCenter {
@@ -83,6 +91,8 @@ impl ControlCenter {
             status: "No changes applied automatically.".into(),
             theme_draft: bd_gui::active_theme(),
             theme_before: bd_gui::active_theme(),
+            scale_draft: bd_gui::active_font_scale(),
+            scale_before: bd_gui::active_font_scale(),
             displays: vec![],
             connector: 0,
             resolution: 0,
@@ -91,11 +101,15 @@ impl ControlCenter {
             volume,
             sample: Snapshot::default(),
             pending: None,
+            shortcut_state: Err("Reading compositor schema…".into()),
+            shortcut_fields: BTreeMap::new(),
+            pending_shortcuts: None,
             modal: ModalScope::new(cx),
         };
         if fixture {
             view.displays = display::fixture();
             view.accept(bd_settings::model::fixture(), cx);
+            view.accept_shortcuts(Ok(shortcuts::Loaded::synthetic()), cx);
         } else {
             view.refresh(cx);
         }
@@ -113,20 +127,21 @@ impl ControlCenter {
         cx.notify();
     }
     pub fn refresh(&mut self, cx: &mut Context<Self>) {
-        if self.fixture || self.busy || self.pending.is_some() {
+        if self.fixture || self.busy || self.pending.is_some() || self.pending_shortcuts.is_some() {
             return;
         }
         self.busy = true;
         cx.spawn(async move |weak, cx| {
-            let (sample, displays) = cx
+            let (sample, displays, shortcuts) = cx
                 .background_executor()
-                .spawn(async move { (backend::read(), display::discover()) })
+                .spawn(async move { (backend::read(), display::discover(), shortcuts::load()) })
                 .await;
             let _ = weak.update(cx, |view, cx| {
                 view.accept(sample, cx);
                 view.displays = displays;
                 view.connector = 0;
                 view.resolution = 0;
+                view.accept_shortcuts(shortcuts, cx);
                 view.busy = false;
                 view.status = "Read observations refreshed. No changes made.".into();
                 cx.notify();
@@ -136,7 +151,7 @@ impl ControlCenter {
         cx.notify();
     }
     pub fn review(&mut self, pending: Intent, w: &mut Window, cx: &mut Context<Self>) {
-        if self.busy || self.pending.is_some() {
+        if self.busy || self.pending.is_some() || self.pending_shortcuts.is_some() {
             return;
         }
         self.pending = Some(pending);
@@ -145,6 +160,7 @@ impl ControlCenter {
     }
     pub fn cancel(&mut self, w: &mut Window, cx: &mut Context<Self>) {
         self.pending = None;
+        self.pending_shortcuts = None;
         self.modal.close(w, cx);
         cx.notify();
     }
