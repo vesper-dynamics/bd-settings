@@ -1,7 +1,7 @@
 use super::ControlCenter;
 use bd_gui::{
-    ActionAvailability, ButtonVariant, DesktopTheme, FontScale, Role, action_button, card, col,
-    color, row, section_label,
+    ActionAvailability, ButtonVariant, DesktopTheme, FontScale, Role, action_button, col, color,
+    row, section_label,
 };
 use gpui::{Context, Div, div, prelude::*, px};
 
@@ -9,9 +9,9 @@ impl ControlCenter {
     pub fn appearance(&self, width: f32, cx: &mut Context<Self>) -> Div {
         let active = bd_gui::active_theme();
         let mut palettes = col().gap_2();
-        let columns = if width >= 850. {
+        let columns = if width >= 1040. {
             3
-        } else if width >= 620. {
+        } else if width >= 810. {
             2
         } else {
             1
@@ -28,9 +28,14 @@ impl ControlCenter {
                         .min_w(px(0.))
                         .cursor_pointer()
                         .border_1()
-                        .border_color(color(if selected { Role::Accent } else { Role::Border }))
-                        .rounded_lg()
-                        .bg(color(Role::Raised))
+                        .border_color(if selected {
+                            color(Role::Accent)
+                        } else {
+                            color(Role::Border).opacity(0.4)
+                        })
+                        .rounded_xl()
+                        .bg(color(if selected { Role::Panel } else { Role::Raised }))
+                        .hover(|d| d.border_color(color(Role::Accent).opacity(0.6)))
                         .p_3()
                         .tab_index(0)
                         .role(gpui::Role::Button)
@@ -69,20 +74,55 @@ impl ControlCenter {
             palettes = palettes.child(line);
         }
         let allowed = !self.fixture && self.theme_draft != active && self.theme_before == active;
-        let status = bd_gui::theme_sync_error(cx).unwrap_or_else(|| "Other Baby Dragon apps watch the shared palette. Selecting a card only stages a draft.".into());
-        col().gap_4()
-            .child(self.scale_card(cx))
-            .child(card().p_3().child(section_label("Shared color palette")).child(palettes)
-                .child(row().pt_2().justify_between().child(div().text_size(bd_gui::scale_font(px(12.))).text_color(color(Role::Muted)).child(format!("Draft · {}   /   Active · {}",self.theme_draft.label(),active.label())))
-                .child(action_button("apply-theme","Apply palette",ButtonVariant::Primary,
-                    if allowed {ActionAvailability::Ready} else {ActionAvailability::Disabled},
-                    cx.listener(|v,_,_,cx| {
-                        if !v.fixture && v.theme_before == bd_gui::active_theme() && bd_gui::choose_shared_theme(cx,v.theme_draft) {
-                            v.status="Palette change requested; active palette updates after the shared write succeeds.".into();
-                        } else { v.status="Palette not applied; select the desired palette again.".into(); }
-                        cx.notify();
-                    }))))
-                .child(div().text_size(bd_gui::scale_font(px(12.))).text_color(color(Role::Muted)).child(status)))
+        let sync_error = bd_gui::theme_sync_error(cx);
+        col().gap_4().child(self.scale_card(cx)).child(
+            col()
+                .gap_2()
+                .child(
+                    row()
+                        .justify_between()
+                        .child(section_label("Colors"))
+                        .child(action_button(
+                            "apply-theme",
+                            "Apply palette",
+                            ButtonVariant::Primary,
+                            if allowed {
+                                ActionAvailability::Ready
+                            } else {
+                                ActionAvailability::Disabled
+                            },
+                            cx.listener(|v, _, _, cx| {
+                                if !v.fixture
+                                    && v.theme_before == bd_gui::active_theme()
+                                    && bd_gui::choose_shared_theme(cx, v.theme_draft)
+                                {
+                                    v.status =
+                                        "Palette change requested; apps update after save.".into();
+                                } else {
+                                    v.status =
+                                        "Palette not applied; select the desired palette again."
+                                            .into();
+                                }
+                                cx.notify();
+                            }),
+                        )),
+                )
+                .child(palettes)
+                .when_some(sync_error, |d, error| {
+                    d.child(bd_gui::banner(error, Role::Error))
+                })
+                .when(
+                    self.theme_before != active && self.theme_draft != active,
+                    |d| {
+                        d.child(
+                            div()
+                                .text_size(bd_gui::TypeScale::sm())
+                                .text_color(color(Role::Muted))
+                                .child("Palette changed elsewhere. Select again to apply."),
+                        )
+                    },
+                ),
+        )
     }
     fn scale_card(&self, cx: &mut Context<Self>) -> Div {
         let active = bd_gui::active_font_scale();
@@ -108,9 +148,9 @@ impl ControlCenter {
                 div()
                     .text_size(px(13.) * draft.factor())
                     .text_color(color(Role::Muted))
-                    .child("Shared controls, labels and editor typography"),
+                    .child("App controls and documents"),
             );
-        card().p_3().child(section_label("UI font scale")).child(preview)
+        col().gap_2().child(section_label("Text size")).child(preview)
             .child(row().gap_2().flex_wrap()
                 .child(action_button("scale-down", "−", ButtonVariant::Secondary, available(draft.percent() > FontScale::MIN), cx.listener(|v,_,_,cx| {
                     let p=v.scale_draft.percent().saturating_sub(5).max(FontScale::MIN);
@@ -125,21 +165,21 @@ impl ControlCenter {
                     v.scale_draft=FontScale::new(p).expect("validated scale");
                     cx.notify();
                 })))
-                .child(action_button("scale-reset", "100%", ButtonVariant::Ghost, ActionAvailability::Ready, cx.listener(|v,_,_,cx| {
+                .child(action_button("scale-reset", "Reset", ButtonVariant::Ghost, available(draft != FontScale::DEFAULT), cx.listener(|v,_,_,cx| {
                     v.scale_before=bd_gui::active_font_scale();
                     v.scale_draft=FontScale::DEFAULT;
                     cx.notify();
                 })))
                 .child(div().flex_1())
-                .child(div().text_size(bd_gui::TypeScale::sm()).text_color(color(Role::Muted)).child(format!("Active · {}%",active.percent())))
-                .child(action_button("apply-scale","Apply font scale",ButtonVariant::Primary,available(can_apply),cx.listener(|v,_,_,cx| {
+                .when(draft != active, |d| d.child(div().text_size(bd_gui::TypeScale::sm()).text_color(color(Role::Muted)).child(format!("Current · {}%",active.percent()))))
+                .child(action_button("apply-scale","Apply text size",ButtonVariant::Primary,available(can_apply),cx.listener(|v,_,_,cx| {
                     if !v.fixture && v.scale_before == bd_gui::active_font_scale() && bd_gui::choose_shared_font_scale(cx,v.scale_draft) {
-                        v.status="Font-scale change requested; shared controls repaint after save.".into();
+                        v.status="Text size change requested; apps update after save.".into();
                     } else {
                         v.status="Scale not applied; choose the desired scale again.".into();
                     }
                     cx.notify();
                 }))))
-            .child(div().text_size(bd_gui::TypeScale::sm()).text_color(color(Role::Muted)).child("80–150% · applies to shared typography, text fields and document text. App-defined fixed-pixel labels/layouts and terminal fonts are not changed by this setting."))
+            .child(div().text_size(bd_gui::TypeScale::sm()).text_color(color(Role::Muted)).child("80–150% · shared app text and controls. Terminal fonts and fixed-size labels are unchanged."))
     }
 }

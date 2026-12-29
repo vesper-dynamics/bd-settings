@@ -61,15 +61,15 @@ impl Page {
     }
     pub fn detail(self) -> &'static str {
         match self {
-            Self::Appearance => "Shared app palettes",
+            Self::Appearance => "Colors and text size",
             Self::Taskbar => "Apps, workspaces & placement",
             Self::Bundles => "Import & export appearance",
-            Self::Wallpaper => "Baby Dragon background",
-            Self::Display => "Native session startup",
+            Self::Wallpaper => "Desktop background",
+            Self::Display => "Display preferences for session startup",
             Self::Input => "Layout, repeat, pointer",
-            Self::Audio => "PipeWire / WirePlumber",
+            Self::Audio => "Output devices and volume",
             Self::Connectivity => "Wi-Fi & Bluetooth",
-            Self::Shortcuts => "Compositor keybindings",
+            Self::Shortcuts => "Keyboard shortcuts",
         }
     }
 }
@@ -121,7 +121,7 @@ impl ControlCenter {
             bundles: bundle_page::BundlePanel::new(fixture, cx),
             fixture,
             busy: false,
-            status: "No changes applied automatically.".into(),
+            status: String::new(),
             theme_draft: bd_gui::active_theme(),
             theme_before: bd_gui::active_theme(),
             scale_draft: bd_gui::active_font_scale(),
@@ -148,7 +148,7 @@ impl ControlCenter {
             view.accept(bd_settings::model::fixture(), cx);
             view.accept_shortcuts(Ok(shortcuts::Loaded::synthetic()), cx);
         } else {
-            view.refresh(cx);
+            view.refresh(false, cx);
         }
         view
     }
@@ -163,7 +163,7 @@ impl ControlCenter {
         });
         cx.notify();
     }
-    pub fn refresh(&mut self, cx: &mut Context<Self>) {
+    pub fn refresh(&mut self, show_status: bool, cx: &mut Context<Self>) {
         if self.fixture
             || self.busy
             || self.wallpaper.busy
@@ -196,7 +196,9 @@ impl ControlCenter {
                 view.accept_shortcuts(shortcuts, cx);
                 view.wallpaper.accept_saved(wallpaper, cx);
                 view.busy = false;
-                view.status = "Read observations refreshed. No changes made.".into();
+                if show_status {
+                    view.status = "Refreshed. No changes made.".into();
+                }
                 cx.notify();
             });
         })

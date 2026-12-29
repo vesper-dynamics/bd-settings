@@ -9,7 +9,7 @@ if [[ "${1:-}" != --isolated ]]; then
     scale=${2:-100}
     [[ "$scale" =~ ^[0-9]{2,3}$ ]] && (( 10#$scale >= 80 && 10#$scale <= 150 )) || { echo "Invalid scale" >&2; exit 2; }
     case "$page" in appearance|taskbar|bundles|wallpaper|display|input|audio|connectivity|shortcuts) ;; *) echo "Unknown fixture page" >&2; exit 2;; esac
-    cargo build --locked --bin bd-settings --example private-capture
+    cargo build --locked --bin bd-settings --example settings-capture
     if [[ -n "${BD_COMPOSITOR_BIN:-}" ]]; then
         comp=$(realpath "$BD_COMPOSITOR_BIN")
     else
@@ -76,4 +76,4 @@ sleep .5
 WAYLAND_DISPLAY=bd-dragon-1 BD_SETTINGS_CAPTURE=private "$CAPTURE" "$SCREENSHOT"
 kill -0 "$comp";kill -0 "$app"
 INNER
-env -i PATH=/usr/bin:/bin USER="${USER:-fixture}" HOME="$tmp/home" XDG_RUNTIME_DIR="$tmp/run" XDG_CONFIG_HOME="$tmp/config" XDG_CACHE_HOME="$tmp/cache" XDG_DATA_HOME="$tmp/data" DBUS_SYSTEM_BUS_ADDRESS="unix:path=$tmp/no-system-bus" LIBGL_ALWAYS_SOFTWARE=1 QT_QPA_PLATFORM=offscreen TMPROOT="$tmp" APP="$target/debug/bd-settings" COMP="$comp_binary" CAPTURE="$target/debug/examples/private-capture" PAGE="$page" SCREENSHOT="$root/target/visual-$page$suffix.png" timeout -k 2s 30s "$root/../baby-dragon/scripts/private-bus" bash "$tmp/check.sh" || { cat "$tmp"/{host,comp,app}.log;exit 1; }
+env -i PATH=/usr/bin:/bin USER="${USER:-fixture}" HOME="$tmp/home" XDG_RUNTIME_DIR="$tmp/run" XDG_CONFIG_HOME="$tmp/config" XDG_CACHE_HOME="$tmp/cache" XDG_DATA_HOME="$tmp/data" DBUS_SYSTEM_BUS_ADDRESS="unix:path=$tmp/no-system-bus" LIBGL_ALWAYS_SOFTWARE=1 QT_QPA_PLATFORM=offscreen TMPROOT="$tmp" APP="$target/debug/bd-settings" COMP="$comp_binary" CAPTURE="$target/debug/examples/settings-capture" PAGE="$page" SCREENSHOT="$root/target/visual-$page$suffix.png" timeout -k 2s 30s "$root/../baby-dragon/scripts/private-bus" bash "$tmp/check.sh" || { cat "$tmp"/{host,comp,app}.log;exit 1; }

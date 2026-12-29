@@ -189,7 +189,7 @@ impl ControlCenter {
                         "Appearance saved atomically. Watching apps and desktop update live.".into()
                     },
                 );
-                v.refresh(cx);
+                v.refresh(false, cx);
                 cx.notify();
             });
         })

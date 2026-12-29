@@ -59,3 +59,16 @@ restarting its workers. The installed app is called Settings. Strict check
 passed 12 tests and all nine headless pages, with actual private nested
 pointer-driven Save and live panel reanchor verified in bd-desktop's
 panel-layout-smoke. No host settings were accessed or changed by the test.
+
+## Content-first Settings
+
+One compact header owns refresh and window controls. The category list
+shows clear names and scrolls at small heights; each selected page owns
+its own explanation. Appearance has softer palette tiles, one ordinary
+text-size preview and explicit Apply actions next to their controls.
+Ordinary refresh no longer adds a startup banner or obscures a bundle
+result. Keep important status, warnings, drafts and review/apply paths.
+Strict 12 tests, all nine headless pages, actual private bundle/apply/export
+flow and compositor shortcut/input validation passed. The native Appearance
+fixture rendered at 100% and 125%; the Taskbar fixture retained its control
+positions. No host service, display or preference was changed.
