@@ -26,7 +26,7 @@ pub struct WallpaperPanel {
     preview: Option<Arc<RenderImage>>,
     note: String,
 }
-fn render_image(mut pixels: image::RgbaImage) -> Arc<RenderImage> {
+pub(super) fn render_image(mut pixels: image::RgbaImage) -> Arc<RenderImage> {
     for pixel in pixels.as_mut().as_chunks_mut::<4>().0 {
         pixel.swap(0, 2);
     }

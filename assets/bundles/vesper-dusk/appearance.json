@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "name": "Vesper Dusk",
+  "palette": "vesper",
+  "font_scale": 100,
+  "font_family": "system",
+  "icons": "hicolor",
+  "wallpaper": "wallpaper.png"
+}

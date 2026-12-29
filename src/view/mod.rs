@@ -1,5 +1,6 @@
 //! Private draft state; every system mutation is explicitly reviewed.
 mod appearance;
+pub(super) mod bundle_page;
 mod chrome;
 mod display_page;
 mod input_page;
@@ -19,6 +20,7 @@ use std::collections::BTreeMap;
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum Page {
     Appearance,
+    Bundles,
     Wallpaper,
     Display,
     Input,
@@ -27,8 +29,9 @@ pub enum Page {
     Shortcuts,
 }
 impl Page {
-    pub const ALL: [Self; 7] = [
+    pub const ALL: [Self; 8] = [
         Self::Appearance,
+        Self::Bundles,
         Self::Wallpaper,
         Self::Display,
         Self::Input,
@@ -44,6 +47,7 @@ impl Page {
     pub fn name(self) -> &'static str {
         match self {
             Self::Appearance => "Appearance",
+            Self::Bundles => "Bundles",
             Self::Wallpaper => "Wallpaper",
             Self::Display => "Display",
             Self::Input => "Input",
@@ -55,6 +59,7 @@ impl Page {
     pub fn detail(self) -> &'static str {
         match self {
             Self::Appearance => "Shared app palettes",
+            Self::Bundles => "Import & export appearance",
             Self::Wallpaper => "Baby Dragon background",
             Self::Display => "Native session startup",
             Self::Input => "Layout, repeat, pointer",
@@ -66,6 +71,7 @@ impl Page {
 }
 pub struct ControlCenter {
     pub page: Page,
+    pub bundles: bundle_page::BundlePanel,
     pub fixture: bool,
     pub busy: bool,
     pub status: String,
@@ -106,6 +112,7 @@ impl ControlCenter {
         .detach();
         let mut view = Self {
             page,
+            bundles: bundle_page::BundlePanel::new(fixture, cx),
             fixture,
             busy: false,
             status: "No changes applied automatically.".into(),

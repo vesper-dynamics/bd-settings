@@ -7,6 +7,7 @@ fn main() {
     let mut fixture = false;
     let mut headless = false;
     let mut page = Page::Appearance;
+    let mut bundle_flow = false;
     while let Some(arg) = args.next() {
         match arg.as_str() {
             "--help" | "-h" => {
@@ -15,12 +16,20 @@ fn main() {
                 );
                 return;
             }
+            "--bundle-flow-check"
+                if std::env::var("BD_SETTINGS_BUNDLE_CHECK").as_deref() == Ok("private") =>
+            {
+                fixture = true;
+                headless = true;
+                bundle_flow = true;
+                page = Page::Bundles;
+            }
             "--fixture" | "--headless-check" => {
                 fixture = true;
                 headless = arg == "--headless-check";
                 let Some(p) = args.next().as_deref().and_then(Page::parse) else {
                     eprintln!(
-                        "Choose appearance, wallpaper, display, input, audio, connectivity or shortcuts"
+                        "Choose appearance, bundles, wallpaper, display, input, audio, connectivity or shortcuts"
                     );
                     std::process::exit(2);
                 };
@@ -55,9 +64,13 @@ fn main() {
             cx.new(|cx| ControlCenter::new(page, fixture, cx))
         });
         cx.spawn(async move |cx| match opening.await {
-            Ok(_) => {
+            Ok(handle) => {
                 cx.update(|cx| cx.activate(true));
-                if headless {
+                if bundle_flow {
+                    view::bundle_page::private_flow(handle, cx).await;
+                    done.set(true);
+                    cx.update(|cx| cx.quit());
+                } else if headless {
                     cx.background_executor()
                         .timer(std::time::Duration::from_millis(250))
                         .await;

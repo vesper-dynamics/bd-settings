@@ -15,6 +15,11 @@ cargo build --locked
   (80–150%). Other bd-gui applications observe the same shared settings store.
   Shared controls, title text, text fields and document line geometry scale
   live; app-defined fixed pixels and terminal fonts do not implicitly change.
+- **Bundles** — import a local version 1 `appearance.json` manifest with an
+  optional bundled wallpaper, preview its palette, font scale, image and named
+  installed XDG icon theme, then explicitly Apply all four preferences together.
+  Export a new directory containing the current palette, scale, and wallpaper,
+  with an optional icon theme override. Exports never overwrite existing paths.
 - **Wallpaper** — choose a local PNG/JPEG/WebP with Browse or type an
   absolute path, preview bounded image pixels, or stage the built-in default.
   Review explicitly, then Apply. Only the shared Baby Dragon background
@@ -63,10 +68,55 @@ does not store device identities, addresses or service responses.
 ## Verify
 
 `./scripts/check` checks formatting, strict Clippy, tests, documentation,
-desktop metadata, and each of the seven headless synthetic settings pages.
+desktop metadata, and each of the eight headless synthetic settings pages.
 `./scripts/visual-smoke` renders an isolated private Wayland fixture.
 No actual host control is exercised. Read-only fixtures are also available
-with `bd-settings --fixture appearance` (or wallpaper, display, input, audio, connectivity,
+with `bd-settings --fixture appearance` (or bundles, wallpaper, display, input, audio, connectivity,
 shortcuts).
 
 [Architecture](docs/architecture.md) · [Handoff](HANDOFF.md) · [Roadmap](ROADMAP.md)
+
+
+## Appearance bundle format
+
+A bundle is a normal local directory, not an executable installer:
+
+```json
+{
+  "version": 1,
+  "name": "Vesper Dusk",
+  "palette": "vesper",
+  "font_scale": 100,
+  "font_family": "system",
+  "icons": "hicolor",
+  "wallpaper": "wallpaper.png"
+}
+```
+
+The manifest must be called `appearance.json` (16 KiB maximum). Wallpaper is
+`null` for the built-in background or a single sibling PNG/JPEG/WebP filename.
+An imported image remains in the bundle directory; moving/deleting the bundle
+later falls back to the desktop default. Preview is read-only and an Apply
+refuses a changed manifest, image or shared appearance snapshot. The shared
+settings are written once, under the existing appearance lock, preserving
+other settings. No scripts, URLs, nested paths, extraction, font installation,
+or icon installation are supported. Font family remains system-default; the
+actual font scale is live. Named installed XDG icons affect supported desktop
+icon lookups only, with fallback if the selected theme is missing. Existing
+data directories and Plasma preferences are not modified.
+
+Exports copy the reviewed current wallpaper and write the manifest last into
+a new directory; they never change the active settings. An interrupted export
+may leave a partial new directory, but never overwrites old files. Remove or
+choose another empty destination yourself before retrying.
+
+Try the approved [Vesper Dusk sample](assets/bundles/vesper-dusk/) by entering
+its absolute `appearance.json` path in the Bundles page and choosing Preview.
+The sample button looks in a stable executable-relative development checkout,
+`BD_SETTINGS_BUNDLE_DIR` (an explicit absolute stable bundle root), and installed
+XDG data directories; it never searches the current working directory. Keep
+external bundles and their reviewed wallpaper images in a persistent directory.
+Exports pin a newly created private directory and its parent using directory
+file descriptors on Linux before writing create-new files; an adversarial
+concurrent filesystem rename can still cause an interrupted export rather than
+a successfully published path. No existing output file is overwritten.

@@ -123,6 +123,7 @@ impl gpui::Render for ControlCenter {
             );
         }
         let body = match self.page {
+            Page::Bundles => self.bundle_page(cx),
             Page::Appearance => self.appearance(f32::from(w.viewport_size().width), cx),
             Page::Wallpaper => self.wallpaper_page(cx),
             Page::Display => self.display_page(cx),

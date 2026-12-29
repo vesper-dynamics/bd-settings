@@ -8,7 +8,7 @@ if [[ "${1:-}" != --isolated ]]; then
     page=${1:-appearance}
     scale=${2:-100}
     [[ "$scale" =~ ^[0-9]{2,3}$ ]] && (( 10#$scale >= 80 && 10#$scale <= 150 )) || { echo "Invalid scale" >&2; exit 2; }
-    case "$page" in appearance|wallpaper|display|input|audio|connectivity|shortcuts) ;; *) echo "Unknown fixture page" >&2; exit 2;; esac
+    case "$page" in appearance|bundles|wallpaper|display|input|audio|connectivity|shortcuts) ;; *) echo "Unknown fixture page" >&2; exit 2;; esac
     cargo build --locked --bin bd-settings --example private-capture
     if [[ -n "${BD_COMPOSITOR_BIN:-}" ]]; then
         comp=$(realpath "$BD_COMPOSITOR_BIN")
