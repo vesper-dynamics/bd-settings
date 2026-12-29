@@ -22,6 +22,11 @@
   Preview. Review freezes the old preference and exact file identity.
   Apply revalidates dimensions and the identity inside the shared settings
   lock; no file mutation, download, copy or host wallpaper APIs.
+- `input_profile`: independent versioned profile draft, bounded text fields,
+  authoritative headless XKB compiler check, reviewed absolute new JSON path.
+  Directory inode is pinned through publication and existing destinations
+  are refused even on collision. Native mouse acceleration remains optional.
+  No settings or running input device is changed by the export.
 - `display`: reuse bd-fetch connected displays; validate connector/device and
   advertised resolution, parse explicitly typed refresh; construct literal
   native-session argv. No live modeset, fake config or display persistence.

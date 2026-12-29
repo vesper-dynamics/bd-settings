@@ -20,7 +20,7 @@ fn main() {
                 headless = arg == "--headless-check";
                 let Some(p) = args.next().as_deref().and_then(Page::parse) else {
                     eprintln!(
-                        "Choose appearance, wallpaper, display, audio, connectivity or shortcuts"
+                        "Choose appearance, wallpaper, display, input, audio, connectivity or shortcuts"
                     );
                     std::process::exit(2);
                 };

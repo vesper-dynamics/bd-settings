@@ -2,6 +2,7 @@
 mod appearance;
 mod chrome;
 mod display_page;
+mod input_page;
 mod shortcut_page;
 mod system_pages;
 mod wallpaper_page;
@@ -20,15 +21,17 @@ pub enum Page {
     Appearance,
     Wallpaper,
     Display,
+    Input,
     Audio,
     Connectivity,
     Shortcuts,
 }
 impl Page {
-    pub const ALL: [Self; 6] = [
+    pub const ALL: [Self; 7] = [
         Self::Appearance,
         Self::Wallpaper,
         Self::Display,
+        Self::Input,
         Self::Audio,
         Self::Connectivity,
         Self::Shortcuts,
@@ -43,6 +46,7 @@ impl Page {
             Self::Appearance => "Appearance",
             Self::Wallpaper => "Wallpaper",
             Self::Display => "Display",
+            Self::Input => "Input",
             Self::Audio => "Audio",
             Self::Connectivity => "Connectivity",
             Self::Shortcuts => "Shortcuts",
@@ -53,6 +57,7 @@ impl Page {
             Self::Appearance => "Shared app palettes",
             Self::Wallpaper => "Baby Dragon background",
             Self::Display => "Native session startup",
+            Self::Input => "Layout, repeat, pointer",
             Self::Audio => "PipeWire / WirePlumber",
             Self::Connectivity => "Wi-Fi & Bluetooth",
             Self::Shortcuts => "Compositor keybindings",
@@ -79,6 +84,8 @@ pub struct ControlCenter {
     pub shortcut_state: Result<shortcuts::Loaded, String>,
     pub shortcut_fields: BTreeMap<String, Entity<TextField>>,
     pub pending_shortcuts: Option<shortcuts::Plan>,
+    pub input: input_page::InputPanel,
+    pub pending_input: Option<bd_settings::input_profile::Export>,
     pub wallpaper: wallpaper_page::WallpaperPanel,
     pub pending_wallpaper: Option<wallpaper::Review>,
     pub modal: ModalScope,
@@ -117,6 +124,8 @@ impl ControlCenter {
             shortcut_state: Err("Reading compositor schema…".into()),
             shortcut_fields: BTreeMap::new(),
             pending_shortcuts: None,
+            input: input_page::InputPanel::new(cx),
+            pending_input: None,
             wallpaper,
             pending_wallpaper: None,
             modal: ModalScope::new(cx),
@@ -149,6 +158,7 @@ impl ControlCenter {
             || self.pending.is_some()
             || self.pending_shortcuts.is_some()
             || self.pending_wallpaper.is_some()
+            || self.pending_input.is_some()
         {
             return;
         }
@@ -185,6 +195,7 @@ impl ControlCenter {
             || self.pending.is_some()
             || self.pending_shortcuts.is_some()
             || self.pending_wallpaper.is_some()
+            || self.pending_input.is_some()
         {
             return;
         }
@@ -196,6 +207,7 @@ impl ControlCenter {
         self.pending = None;
         self.pending_shortcuts = None;
         self.pending_wallpaper = None;
+        self.pending_input = None;
         self.modal.close(w, cx);
         cx.notify();
     }

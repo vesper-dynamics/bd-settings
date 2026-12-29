@@ -64,6 +64,9 @@ impl ControlCenter {
         if let Some(plan) = &self.pending_wallpaper {
             return self.wallpaper_dialog(plan, cx);
         }
+        if let Some(plan) = &self.pending_input {
+            return self.input_dialog(plan, cx);
+        }
         if let Some(plan) = &self.pending_shortcuts {
             return self.shortcut_dialog(plan, cx);
         }
@@ -123,6 +126,7 @@ impl gpui::Render for ControlCenter {
             Page::Appearance => self.appearance(f32::from(w.viewport_size().width), cx),
             Page::Wallpaper => self.wallpaper_page(cx),
             Page::Display => self.display_page(cx),
+            Page::Input => self.input_page(cx),
             Page::Audio => self.audio_page(cx),
             Page::Connectivity => self.connectivity_page(cx),
             Page::Shortcuts => self.shortcuts_page(cx),

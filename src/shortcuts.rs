@@ -318,7 +318,7 @@ impl Store {
     }
 }
 
-fn compositor() -> Option<PathBuf> {
+pub(crate) fn compositor() -> Option<PathBuf> {
     // Explicit absolute override for a known staged binary. Normal development
     // app entry point finds the sibling checkout; installed app uses /usr/bin.
     if let Some(path) = std::env::var_os("BD_COMPOSITOR_BIN").map(PathBuf::from) {
@@ -337,7 +337,7 @@ fn compositor() -> Option<PathBuf> {
     let path = PathBuf::from("/usr/bin/bd-compositor");
     path.is_file().then_some(path)
 }
-fn run(program: &Path, args: &[&str]) -> Option<Vec<u8>> {
+pub(crate) fn run(program: &Path, args: &[&str]) -> Option<Vec<u8>> {
     let mut child = Command::new("/usr/bin/timeout")
         .args(["--kill-after=1s", "2s"])
         .arg(program)

@@ -23,6 +23,12 @@ cargo build --locked
 - **Display** — connected DRM connectors and advertised resolutions via
   bd-fetch, reviewed native-session startup argv including requested refresh
   rate and optional VRR. Copy a command without launching it or opening a seat.
+- **Input** — draft XKB layouts, comma-separated variants/options, key repeat
+  and optional native-only libinput mouse acceleration, then review and
+  explicitly save a **new** JSON profile after actual compositor validation.
+  Start a session with `--input-profile /absolute/file.json` to use it.
+  Existing files are never overwritten; nested sessions leave native-only
+  mouse options off. No current seat or Plasma settings change.
 - **Audio** — list PipeWire/WirePlumber output devices, show the active default
   sink's volume and mute state, review a change to its volume, mute or default
   output. Explicit Apply verifies the reviewed device identity again.
@@ -56,10 +62,10 @@ does not store device identities, addresses or service responses.
 ## Verify
 
 `./scripts/check` checks formatting, strict Clippy, tests, documentation,
-desktop metadata, and each of the six headless synthetic settings pages.
+desktop metadata, and each of the seven headless synthetic settings pages.
 `./scripts/visual-smoke` renders an isolated private Wayland fixture.
 No actual host control is exercised. Read-only fixtures are also available
-with `bd-settings --fixture appearance` (or wallpaper, display, audio, connectivity,
+with `bd-settings --fixture appearance` (or wallpaper, display, input, audio, connectivity,
 shortcuts).
 
 [Architecture](docs/architecture.md) · [Handoff](HANDOFF.md) · [Roadmap](ROADMAP.md)

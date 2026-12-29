@@ -553,6 +553,7 @@ dependencies = [
 name = "bd-gui"
 version = "0.5.0-dev"
 dependencies = [
+ "accesskit",
  "bd-theme",
  "bd-ui",
  "gpui",
