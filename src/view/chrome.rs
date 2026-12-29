@@ -17,7 +17,7 @@ impl ControlCenter {
                     .h_full()
                     .px_2()
                     .child(icon_view(Icon::Settings, 18., Role::Accent))
-                    .child("Baby Dragon Control Center")
+                    .child("Settings")
                     .when(client, |d| {
                         d.on_mouse_down(gpui::MouseButton::Left, |e, w, _| {
                             if e.click_count == 2 {
@@ -99,7 +99,7 @@ impl gpui::Render for ControlCenter {
                 div()
                     .text_size(bd_gui::scale_font(px(12.)))
                     .text_color(color(Role::Muted))
-                    .child("CONTROL CENTER"),
+                    .child("SETTINGS"),
             );
         for p in Page::ALL {
             sidebar = sidebar.child(
@@ -123,6 +123,7 @@ impl gpui::Render for ControlCenter {
             );
         }
         let body = match self.page {
+            Page::Taskbar => col().size_full().child(self.taskbar.clone()),
             Page::Bundles => self.bundle_page(cx),
             Page::Appearance => self.appearance(f32::from(w.viewport_size().width), cx),
             Page::Wallpaper => self.wallpaper_page(cx),
@@ -179,7 +180,13 @@ impl gpui::Render for ControlCenter {
                                     } else {
                                         ActionAvailability::Ready
                                     },
-                                    cx.listener(|v, _, _, cx| v.refresh(cx)),
+                                    cx.listener(|v, _, _, cx| {
+                                        if v.page == Page::Taskbar {
+                                            v.taskbar.update(cx, |taskbar, cx| taskbar.refresh(cx));
+                                        } else {
+                                            v.refresh(cx);
+                                        }
+                                    }),
                                 )),
                         )
                         .child(
@@ -187,7 +194,7 @@ impl gpui::Render for ControlCenter {
                                 .id("page-scroll")
                                 .flex_1()
                                 .min_h(px(0.))
-                                .overflow_y_scroll()
+                                .when(self.page != Page::Taskbar, |d| d.overflow_y_scroll())
                                 .pr_2()
                                 .child(body),
                         ),

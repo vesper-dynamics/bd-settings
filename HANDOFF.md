@@ -50,3 +50,12 @@ contract passed. The native wallpaper page opened/rendered in the isolated
 virtual Wayland session; screenshot inspected at target/visual-wallpaper.png.
 The physical native file chooser and real user wallpaper change were not
 exercised. No actual user image, settings or Plasma wallpaper was changed.
+
+Taskbar configuration is now a Settings page backed by the desktop-owned
+layout editor. It includes placement, dock/panel, reservation, workspace
+count, ordered items and pins, with explicit stale-aware Save and draft
+revert. The running nested desktop applies the saved layout without
+restarting its workers. The installed app is called Settings. Strict check
+passed 12 tests and all nine headless pages, with actual private nested
+pointer-driven Save and live panel reanchor verified in bd-desktop's
+panel-layout-smoke. No host settings were accessed or changed by the test.

@@ -8,6 +8,7 @@ description = "Native Baby Dragon Control Center for explicit shared settings an
 repository = "https://github.com/vesper-dynamics/bd-settings"
 
 [dependencies]
+bd-desktop = { version = "=0.5.0-dev", path = "../bd-desktop" }
 bd-gui = { version = "=0.5.0-dev", path = "../bd-gui" }
 bd-theme = { version = "=0.5.0-dev", path = "../bd-theme", features = ["settings"] }
 bd-fetch = { version = "=0.5.0-dev", path = "../bd-fetch" }

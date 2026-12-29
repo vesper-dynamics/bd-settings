@@ -149,3 +149,7 @@ concurrent filesystem rename can still cause an interrupted export rather than
 a successfully published path. No existing output file is overwritten.
 
 [Baby Dragon family mark](assets/repo-mark.svg)
+
+### Taskbar
+
+Open Settings → Taskbar to choose panel or dock, edge, reservation, one to four workspace slots, visible items and pinned apps. The taskbar uses the shell-owned versioned contract; only Save taskbar writes the reviewed draft. The running Baby Dragon desktop watches the saved file. Appearance and wallpaper remain separate pages. Launch directly with `bd-settings --page taskbar`.

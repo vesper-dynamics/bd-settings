@@ -12,7 +12,7 @@ fn main() {
         match arg.as_str() {
             "--help" | "-h" => {
                 println!(
-                    "bd-settings [--fixture PAGE | --headless-check PAGE]\nNative Baby Dragon Control Center. Read-only until reviewed Apply."
+                    "bd-settings [--page PAGE | --fixture PAGE | --headless-check PAGE]\nNative Baby Dragon Control Center. Read-only until reviewed Apply."
                 );
                 return;
             }
@@ -24,12 +24,12 @@ fn main() {
                 bundle_flow = true;
                 page = Page::Bundles;
             }
-            "--fixture" | "--headless-check" => {
-                fixture = true;
+            "--page" | "--fixture" | "--headless-check" => {
+                fixture = arg != "--page";
                 headless = arg == "--headless-check";
                 let Some(p) = args.next().as_deref().and_then(Page::parse) else {
                     eprintln!(
-                        "Choose appearance, bundles, wallpaper, display, input, audio, connectivity or shortcuts"
+                        "Choose appearance, taskbar, bundles, wallpaper, display, input, audio, connectivity or shortcuts"
                     );
                     std::process::exit(2);
                 };
@@ -60,7 +60,7 @@ fn main() {
             return;
         };
         let opening = cx.open_window(spec.options(cx, None), move |w, cx| {
-            w.set_window_title("Baby Dragon Control Center");
+            w.set_window_title("Settings");
             cx.new(|cx| ControlCenter::new(page, fixture, cx))
         });
         cx.spawn(async move |cx| match opening.await {

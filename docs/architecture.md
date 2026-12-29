@@ -44,3 +44,8 @@ in memory to distinguish adapter identity, never shown. Wi-Fi/adapter
 operations may affect other sessions and are clearly labeled system-wide.
 The existing owner of a real setting must expose a real contract before
 Control Center claims to edit it.
+
+- Taskbar embeds the shell-owned layout editor from bd-desktop; Settings owns
+  user-facing customization. Explicit Save checks the loaded bytes and writes
+  only the bounded Baby Dragon panel document. The desktop watches it and
+  reanchors without restarting its service workers.

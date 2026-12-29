@@ -20,6 +20,7 @@ use std::collections::BTreeMap;
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum Page {
     Appearance,
+    Taskbar,
     Bundles,
     Wallpaper,
     Display,
@@ -29,8 +30,9 @@ pub enum Page {
     Shortcuts,
 }
 impl Page {
-    pub const ALL: [Self; 8] = [
+    pub const ALL: [Self; 9] = [
         Self::Appearance,
+        Self::Taskbar,
         Self::Bundles,
         Self::Wallpaper,
         Self::Display,
@@ -47,6 +49,7 @@ impl Page {
     pub fn name(self) -> &'static str {
         match self {
             Self::Appearance => "Appearance",
+            Self::Taskbar => "Taskbar",
             Self::Bundles => "Bundles",
             Self::Wallpaper => "Wallpaper",
             Self::Display => "Display",
@@ -59,6 +62,7 @@ impl Page {
     pub fn detail(self) -> &'static str {
         match self {
             Self::Appearance => "Shared app palettes",
+            Self::Taskbar => "Apps, workspaces & placement",
             Self::Bundles => "Import & export appearance",
             Self::Wallpaper => "Baby Dragon background",
             Self::Display => "Native session startup",
@@ -71,6 +75,7 @@ impl Page {
 }
 pub struct ControlCenter {
     pub page: Page,
+    pub taskbar: Entity<bd_desktop::views::LayoutView>,
     pub bundles: bundle_page::BundlePanel,
     pub fixture: bool,
     pub busy: bool,
@@ -112,6 +117,7 @@ impl ControlCenter {
         .detach();
         let mut view = Self {
             page,
+            taskbar: cx.new(|cx| bd_desktop::views::LayoutView::new(fixture, cx)),
             bundles: bundle_page::BundlePanel::new(fixture, cx),
             fixture,
             busy: false,
