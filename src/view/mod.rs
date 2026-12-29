@@ -4,27 +4,30 @@ mod chrome;
 mod display_page;
 mod shortcut_page;
 mod system_pages;
+mod wallpaper_page;
 use bd_fetch::graphics::Display;
 use bd_gui::{DesktopTheme, FontScale, TextField, interaction::ModalScope};
-use bd_settings::shortcuts;
 use bd_settings::{
     backend, display,
     model::{Intent, Snapshot},
 };
+use bd_settings::{shortcuts, wallpaper};
 use gpui::{AppContext, Context, Entity, Window};
 use std::collections::BTreeMap;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum Page {
     Appearance,
+    Wallpaper,
     Display,
     Audio,
     Connectivity,
     Shortcuts,
 }
 impl Page {
-    pub const ALL: [Self; 5] = [
+    pub const ALL: [Self; 6] = [
         Self::Appearance,
+        Self::Wallpaper,
         Self::Display,
         Self::Audio,
         Self::Connectivity,
@@ -38,6 +41,7 @@ impl Page {
     pub fn name(self) -> &'static str {
         match self {
             Self::Appearance => "Appearance",
+            Self::Wallpaper => "Wallpaper",
             Self::Display => "Display",
             Self::Audio => "Audio",
             Self::Connectivity => "Connectivity",
@@ -47,6 +51,7 @@ impl Page {
     pub fn detail(self) -> &'static str {
         match self {
             Self::Appearance => "Shared app palettes",
+            Self::Wallpaper => "Baby Dragon background",
             Self::Display => "Native session startup",
             Self::Audio => "PipeWire / WirePlumber",
             Self::Connectivity => "Wi-Fi & Bluetooth",
@@ -74,6 +79,8 @@ pub struct ControlCenter {
     pub shortcut_state: Result<shortcuts::Loaded, String>,
     pub shortcut_fields: BTreeMap<String, Entity<TextField>>,
     pub pending_shortcuts: Option<shortcuts::Plan>,
+    pub wallpaper: wallpaper_page::WallpaperPanel,
+    pub pending_wallpaper: Option<wallpaper::Review>,
     pub modal: ModalScope,
 }
 impl ControlCenter {
@@ -84,6 +91,12 @@ impl ControlCenter {
             cx.new(|cx| TextField::new("Volume percent", "0–100", "", 4, cx).expect("valid field"));
         cx.observe(&refresh, |_, _, cx| cx.notify()).detach();
         cx.observe(&volume, |_, _, cx| cx.notify()).detach();
+        let wallpaper = wallpaper_page::WallpaperPanel::new(fixture, cx);
+        cx.observe(&wallpaper.path, |view, field, cx| {
+            view.wallpaper.path_edited(field.read(cx).text());
+            cx.notify();
+        })
+        .detach();
         let mut view = Self {
             page,
             fixture,
@@ -104,6 +117,8 @@ impl ControlCenter {
             shortcut_state: Err("Reading compositor schema…".into()),
             shortcut_fields: BTreeMap::new(),
             pending_shortcuts: None,
+            wallpaper,
+            pending_wallpaper: None,
             modal: ModalScope::new(cx),
         };
         if fixture {
@@ -127,14 +142,28 @@ impl ControlCenter {
         cx.notify();
     }
     pub fn refresh(&mut self, cx: &mut Context<Self>) {
-        if self.fixture || self.busy || self.pending.is_some() || self.pending_shortcuts.is_some() {
+        if self.fixture
+            || self.busy
+            || self.wallpaper.busy
+            || self.wallpaper.picking
+            || self.pending.is_some()
+            || self.pending_shortcuts.is_some()
+            || self.pending_wallpaper.is_some()
+        {
             return;
         }
         self.busy = true;
         cx.spawn(async move |weak, cx| {
-            let (sample, displays, shortcuts) = cx
+            let (sample, displays, shortcuts, wallpaper) = cx
                 .background_executor()
-                .spawn(async move { (backend::read(), display::discover(), shortcuts::load()) })
+                .spawn(async move {
+                    (
+                        backend::read(),
+                        display::discover(),
+                        shortcuts::load(),
+                        wallpaper::saved(),
+                    )
+                })
                 .await;
             let _ = weak.update(cx, |view, cx| {
                 view.accept(sample, cx);
@@ -142,6 +171,7 @@ impl ControlCenter {
                 view.connector = 0;
                 view.resolution = 0;
                 view.accept_shortcuts(shortcuts, cx);
+                view.wallpaper.accept_saved(wallpaper, cx);
                 view.busy = false;
                 view.status = "Read observations refreshed. No changes made.".into();
                 cx.notify();
@@ -151,7 +181,11 @@ impl ControlCenter {
         cx.notify();
     }
     pub fn review(&mut self, pending: Intent, w: &mut Window, cx: &mut Context<Self>) {
-        if self.busy || self.pending.is_some() || self.pending_shortcuts.is_some() {
+        if self.busy
+            || self.pending.is_some()
+            || self.pending_shortcuts.is_some()
+            || self.pending_wallpaper.is_some()
+        {
             return;
         }
         self.pending = Some(pending);
@@ -161,6 +195,7 @@ impl ControlCenter {
     pub fn cancel(&mut self, w: &mut Window, cx: &mut Context<Self>) {
         self.pending = None;
         self.pending_shortcuts = None;
+        self.pending_wallpaper = None;
         self.modal.close(w, cx);
         cx.notify();
     }

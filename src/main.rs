@@ -19,7 +19,9 @@ fn main() {
                 fixture = true;
                 headless = arg == "--headless-check";
                 let Some(p) = args.next().as_deref().and_then(Page::parse) else {
-                    eprintln!("Choose appearance, display, audio, connectivity or shortcuts");
+                    eprintln!(
+                        "Choose appearance, wallpaper, display, audio, connectivity or shortcuts"
+                    );
                     std::process::exit(2);
                 };
                 page = p;

@@ -29,3 +29,15 @@ compositor validation, private atomic save, canonical reload and stale
 refusal passed in disposable configuration. Six core tests, all five
 headless pages and second-pass private Wayland appearance/shortcut render
 passed. User preferences, display and services were not changed.
+
+Wallpaper page: explicit native Browse or typed absolute path and Preview,
+bounded PNG/JPEG/WebP decoder, full-image thumbnail (actual desktop framing
+may crop), reset draft, modal review and stale-aware atomic apply through
+ThemeStore. No wallpaper file is read just to display its saved preference.
+Strict check passed eight core tests including actual generated PNG/JPEG/WebP
+fixtures, corrupt decoder input, stale reviewed file and explicit default
+reset; all six synthetic headless pages and actual compositor shortcut
+contract passed. The native wallpaper page opened/rendered in the isolated
+virtual Wayland session; screenshot inspected at target/visual-wallpaper.png.
+The physical native file chooser and real user wallpaper change were not
+exercised. No actual user image, settings or Plasma wallpaper was changed.

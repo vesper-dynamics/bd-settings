@@ -16,11 +16,11 @@ gpui_platform = { version = "=0.3.0", features = ["x11", "wayland", "font-kit"] 
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 tempfile = "3"
+image = { version = "=0.25.10", default-features = false, features = ["png", "jpeg", "webp"] }
 
 [dev-dependencies]
 wayland-client = "=0.31.15"
 wayland-protocols-wlr = { version = "=0.3.12", features = ["client"] }
-image = { version = "=0.25.10", default-features = false, features = ["png"] }
 
 [lints.rust]
 unsafe_code = "forbid"

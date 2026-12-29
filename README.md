@@ -15,6 +15,11 @@ cargo build --locked
   (80–150%). Other bd-gui applications observe the same shared settings store.
   Shared controls, title text, text fields and document line geometry scale
   live; app-defined fixed pixels and terminal fonts do not implicitly change.
+- **Wallpaper** — choose a local PNG/JPEG/WebP with Browse or type an
+  absolute path, preview bounded image pixels, or stage the built-in default.
+  Review explicitly, then Apply. Only the shared Baby Dragon background
+  preference changes; the original image never changes. The desktop
+  revalidates the exact reviewed identity when rendering.
 - **Display** — connected DRM connectors and advertised resolutions via
   bd-fetch, reviewed native-session startup argv including requested refresh
   rate and optional VRR. Copy a command without launching it or opening a seat.
@@ -51,10 +56,10 @@ does not store device identities, addresses or service responses.
 ## Verify
 
 `./scripts/check` checks formatting, strict Clippy, tests, documentation,
-desktop metadata, and each of the five headless synthetic settings pages.
+desktop metadata, and each of the six headless synthetic settings pages.
 `./scripts/visual-smoke` renders an isolated private Wayland fixture.
 No actual host control is exercised. Read-only fixtures are also available
-with `bd-settings --fixture appearance` (or display, audio, connectivity,
+with `bd-settings --fixture appearance` (or wallpaper, display, audio, connectivity,
 shortcuts).
 
 [Architecture](docs/architecture.md) · [Handoff](HANDOFF.md) · [Roadmap](ROADMAP.md)

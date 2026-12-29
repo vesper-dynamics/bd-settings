@@ -8,4 +8,4 @@ TryExec=bd-settings
 Icon=org.babydragon.settings
 Terminal=false
 Categories=Settings;
-Keywords=appearance;theme;display;audio;network;bluetooth;shortcuts;
+Keywords=appearance;theme;wallpaper;display;audio;network;bluetooth;shortcuts;

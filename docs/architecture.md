@@ -15,6 +15,13 @@
   to equal the reviewed set. Stale original bytes, contended lock, unsupported
   schema or malformed results refuse the save. Atomic replace only
   `baby-dragon/shortcuts.json`; no live keymap or compositor is started.
+- `wallpaper`: explicit native picker or absolute path; verified
+  descriptor identity/read bound in bd-theme, supported first-image decoder
+  with dimension and allocation limits, small preview thumbnail. Refresh
+  reads the preference only; no image file is accessed without Browse or
+  Preview. Review freezes the old preference and exact file identity.
+  Apply revalidates dimensions and the identity inside the shared settings
+  lock; no file mutation, download, copy or host wallpaper APIs.
 - `display`: reuse bd-fetch connected displays; validate connector/device and
   advertised resolution, parse explicitly typed refresh; construct literal
   native-session argv. No live modeset, fake config or display persistence.
