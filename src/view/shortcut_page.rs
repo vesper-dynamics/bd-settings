@@ -163,7 +163,7 @@ impl ControlCenter {
                 .child(div().text_size(bd_gui::TypeScale::sm()).text_color(color(Role::Muted)).child("Use Super or Alt with A–Z, Space, Enter, Tab or arrow key names. Exact capitalization. Duplicate bindings are rejected. Refresh discards the unsaved draft.")))
             .child(card().p_3().child(section_label("Reserved / immutable"))
                 .children(loaded.schema.reserved.iter().map(|r|row().py_1().child(bd_gui::kbd(r.clone()))))
-                .child(div().text_size(bd_gui::TypeScale::sm()).text_color(color(Role::Muted)).child("Workspace, media and recovery/VT keys cannot be edited here.")))
+                .child(div().text_size(bd_gui::TypeScale::sm()).text_color(color(Role::Muted)).child("Workspace switching, overview, tiling, media and recovery/VT keys cannot be edited here.")))
     }
     pub fn shortcut_dialog(&self, plan: &Plan, cx: &mut Context<Self>) -> Div {
         self.modal.dialog("Review shortcut configuration",540.,col().gap_3()

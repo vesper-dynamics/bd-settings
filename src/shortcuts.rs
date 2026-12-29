@@ -149,6 +149,8 @@ pub fn fixture() -> Schema {
         reserved: [
             "Super+1..4",
             "Super+Shift+1..4",
+            "Super+Shift+W",
+            "Super+Shift+T",
             "Media keys",
             "Ctrl+Alt+Esc",
             "Ctrl+Alt+F1..F12",
@@ -393,6 +395,14 @@ mod tests {
         c.bindings.insert("close".into(), "Super+1".into());
         assert!(s.validate(&c).is_err());
         c.bindings.insert("close".into(), "Alt+Q".into());
+        assert!(s.validate(&c).is_ok());
+        // New fixed workspace chords have Shift and cannot invalidate a
+        // user's existing editable Super+W or Super+T binding.
+        assert!(s.reserved.contains(&"Super+Shift+W".to_owned()));
+        assert!(s.reserved.contains(&"Super+Shift+T".to_owned()));
+        c.bindings.insert("close".into(), "Super+W".into());
+        assert!(s.validate(&c).is_ok());
+        c.bindings.insert("close".into(), "Super+T".into());
         assert!(s.validate(&c).is_ok());
     }
     #[test]

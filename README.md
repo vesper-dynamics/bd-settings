@@ -40,7 +40,8 @@ cargo build --locked
   only after bd-compositor validates and normalizes that set. Saves
   `$XDG_CONFIG_HOME/baby-dragon/shortcuts.json` (or the normal HOME fallback)
   for an explicitly restarted Baby Dragon session. Workspace, media and
-  VT/recovery keys remain immutable.
+  VT/recovery keys remain immutable. The fixed workspace overview and tiling
+  chords use Super+Shift+W/T, preserving existing editable Super+W/T bindings.
 
 Hot display mode changes remain preview-only until the compositor exposes
 a real live output configuration contract. The shortcut editor requires a
