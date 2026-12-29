@@ -1,11 +1,11 @@
 # Handoff
- 
+
 Input page added: layouts, variants, XKB options, repeat rate/delay and optional
 native mouse profile. Explicit reviewed new-file JSON export uses actual
 headless compositor validation, directory inode binding and no-clobber save.
 Ten tests and all seven headless pages passed, with real compositor XKB
 validation (including rejection of unknown layout), exact private export
-and repeat refusal. No live input, user config or device access. Select the
+and repeat refusal. Actual private nested Input page rendered and inspected. No live input, user config or device access. Select the
 saved profile explicitly on session startup. Physical input remains untested.
 
 

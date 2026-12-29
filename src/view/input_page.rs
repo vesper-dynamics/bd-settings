@@ -112,14 +112,14 @@ impl ControlCenter {
         let draft = self.input.draft(cx);
         let valid = draft.is_ok() && !self.input.fields[6].read(cx).text().trim().is_empty();
         col().gap_3()
-        .child(card().p_3().child(section_label("Keyboard · XKB"))
+        .child(card().p_3().gap_2().child(section_label("Keyboard · XKB"))
             .children((0..5).map(|i|self.input.field(i)))
             .child(div().text_size(bd_gui::TypeScale::sm()).text_color(color(Role::Muted)).child("Comma-separated XKB layouts, optional matching variants and options. Repeat rate 0 disables repeat. Layouts are compiled by the compositor during Apply.")))
-        .child(card().p_3().child(section_label("Pointer · native libinput only"))
+        .child(card().p_3().gap_2().child(section_label("Pointer · native libinput only"))
             .child(toggle_row("native-mouse","Include session-local mouse acceleration",self.input.mouse).on_click(cx.listener(|v,_,_,cx|{v.input.mouse = !v.input.mouse;cx.notify();})))
             .when(self.input.mouse,|d|d.child(toggle_row("adaptive-mouse","Adaptive acceleration (off = flat)",self.input.adaptive).on_click(cx.listener(|v,_,_,cx|{v.input.adaptive = !v.input.adaptive;cx.notify();}))).child(self.input.field(5)))
             .child(div().text_size(bd_gui::TypeScale::sm()).text_color(color(Role::Muted)).child("Leave mouse options off for a nested session. The outer desktop controls nested mouse acceleration.")))
-        .child(card().p_3().child(section_label("Save a new session profile"))
+        .child(card().p_3().gap_2().child(section_label("Save a new session profile"))
             .child(self.input.field(6))
             .child(div().text_size(bd_gui::TypeScale::sm()).text_color(color(if draft.is_ok(){Role::Muted}else{Role::Error})).child(draft.as_ref().err().cloned().unwrap_or_else(||"No existing file is overwritten. Use --input-profile /absolute/file.json when you explicitly start a Baby Dragon session.".into())))
             .child(action_button("review-input","Review and save",ButtonVariant::Primary,if self.busy{ActionAvailability::Busy}else if valid{ActionAvailability::Ready}else{ActionAvailability::Disabled},cx.listener(|v,_,w,cx|v.review_input(w,cx)))))
