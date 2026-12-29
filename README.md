@@ -1,14 +1,36 @@
-# bd-settings
+# Baby Dragon Control Center
 
-<img align="right" src="assets/repo-mark.svg" width="96" height="96" alt="Baby Dragon Control Center mark">
+<img align="right" src="assets/icons/hicolor/256x256/apps/org.babydragon.settings.png" width="112" alt="Baby Dragon Control Center application icon">
 
-**Baby Dragon Control Center** is the native GPUI settings hub for the
-[Baby Dragon desktop suite](https://github.com/vesper-dynamics/baby-dragon).
+**Make the desktop yours, with changes you explicitly choose.**
+
+Preview shared color palettes, wallpaper, icon themes and font scale;
+bring them together in reusable appearance bundles. Review input and
+display profiles, audio devices, connectivity and global shortcuts in one
+native settings interface.
+
+Part of [Baby Dragon](https://github.com/vesper-dynamics/baby-dragon) for Vesper
+Linux. **Development preview** — shared appearance updates live; hardware
+display changes remain startup configuration previews and physical desktop
+verification is ongoing.
+
+![Baby Dragon Control Center showing twelve shared color palettes and font scale controls](assets/screenshots/main.png)
+
+*Real GPUI Control Center running in an isolated nested Wayland fixture. Controls are read-only in this capture.*
+
+## Quick start
+
+Use the pinned Rust compiler and Linux GPUI build/runtime dependencies.
+Keep the required [Baby Dragon sibling checkouts](https://github.com/vesper-dynamics/baby-dragon#run-something)
+side by side; from the integration repository run `./scripts/guide --deps bd-settings`
+for the exact list. From this checkout:
 
 ```sh
 cargo build --locked
 ./target/debug/bd-settings
 ```
+
+## Features
 
 - **Appearance** — all twelve shared bd-theme color palettes. Inspect swatches,
   stage a draft, then explicitly Apply the palette or the UI font scale
@@ -77,7 +99,12 @@ shortcuts).
 [Architecture](docs/architecture.md) · [Handoff](HANDOFF.md) · [Roadmap](ROADMAP.md)
 
 
-## Appearance bundle format
+## Appearance bundles
+
+![Control Center previewing the approved Vesper Dusk wallpaper, Vesper palette, system font scale, and icon theme](assets/screenshots/vesper-dusk.png)
+
+*Real Vesper Dusk bundle preview in a disposable native Wayland session. The sample was copied to a temporary directory, and no settings were applied.*
+
 
 A bundle is a normal local directory, not an executable installer:
 
@@ -120,3 +147,5 @@ Exports pin a newly created private directory and its parent using directory
 file descriptors on Linux before writing create-new files; an adversarial
 concurrent filesystem rename can still cause an interrupted export rather than
 a successfully published path. No existing output file is overwritten.
+
+[Baby Dragon family mark](assets/repo-mark.svg)
