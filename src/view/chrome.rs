@@ -50,6 +50,9 @@ impl ControlCenter {
                             v.taskbar.update(cx, |taskbar, cx| taskbar.refresh(cx));
                         } else {
                             v.refresh(true, cx);
+                            if v.page == Page::Connectivity {
+                                v.refresh_wifi(false, cx);
+                            }
                         }
                     }),
                 ))
@@ -104,6 +107,9 @@ impl gpui::Render for ControlCenter {
                     .child(div().text_size(bd_gui::scale_font(px(14.))).child(p.name()))
                     .on_click(cx.listener(move |v, _, _, cx| {
                         v.page = p;
+                        if p == Page::Connectivity {
+                            v.refresh_wifi(false, cx);
+                        }
                         cx.notify();
                     })),
             );

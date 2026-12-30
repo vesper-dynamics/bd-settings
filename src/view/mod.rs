@@ -12,6 +12,7 @@ use bd_gui::{DesktopTheme, FontScale, TextField, interaction::ModalScope};
 use bd_settings::{
     backend, display,
     model::{Intent, Snapshot},
+    network,
 };
 use bd_settings::{shortcuts, wallpaper};
 use gpui::{AppContext, Context, Entity, Window};
@@ -92,6 +93,8 @@ pub struct ControlCenter {
     pub volume: Entity<TextField>,
     pub sample: Snapshot,
     pub pending: Option<Intent>,
+    pub networks: Result<Vec<network::Network>, &'static str>,
+    pub wifi_busy: bool,
     pub shortcut_state: Result<shortcuts::Loaded, String>,
     pub shortcut_fields: BTreeMap<String, Entity<TextField>>,
     pub pending_shortcuts: Option<shortcuts::Plan>,
@@ -134,6 +137,12 @@ impl ControlCenter {
             volume,
             sample: Snapshot::default(),
             pending: None,
+            networks: if fixture {
+                Ok(network::fixture())
+            } else {
+                Err("Choose Scan to find Wi-Fi networks")
+            },
+            wifi_busy: false,
             shortcut_state: Err("Reading compositor schema…".into()),
             shortcut_fields: BTreeMap::new(),
             pending_shortcuts: None,
@@ -149,9 +158,58 @@ impl ControlCenter {
             view.accept_shortcuts(Ok(shortcuts::Loaded::synthetic()), cx);
         } else {
             view.refresh(false, cx);
+            if page == Page::Connectivity {
+                view.refresh_wifi(false, cx);
+            }
         }
         view
     }
+    pub fn refresh_wifi(&mut self, scan: bool, cx: &mut Context<Self>) {
+        if self.fixture || self.wifi_busy {
+            return;
+        }
+        self.wifi_busy = true;
+        cx.spawn(async move |weak, cx| {
+            let result = cx
+                .background_executor()
+                .spawn(async move { network::list(scan) })
+                .await;
+            let _ = weak.update(cx, |v, cx| {
+                v.networks = result;
+                v.wifi_busy = false;
+                cx.notify();
+            });
+        })
+        .detach();
+        cx.notify();
+    }
+    pub fn join_wifi(&mut self, target: network::Network, cx: &mut Context<Self>) {
+        if self.fixture || self.wifi_busy || target.active {
+            return;
+        }
+        self.wifi_busy = true;
+        cx.spawn(async move |weak, cx| {
+            let (result, list) = cx
+                .background_executor()
+                .spawn(async move { (network::join(&target), network::list(false)) })
+                .await;
+            let _ = weak.update(cx, |v, cx| {
+                v.wifi_busy = false;
+                v.networks = list;
+                v.status = match result {
+                    Ok(network::Join::Connected) => "Connected to Wi-Fi.".into(),
+                    Ok(network::Join::PromptOpened) => {
+                        "Complete the NetworkManager prompt, then refresh.".into()
+                    }
+                    Err(e) => e.into(),
+                };
+                cx.notify();
+            });
+        })
+        .detach();
+        cx.notify();
+    }
+
     fn accept(&mut self, sample: Snapshot, cx: &mut Context<Self>) {
         let value = sample
             .audio
@@ -234,25 +292,42 @@ impl ControlCenter {
             return;
         };
         self.modal.close(w, cx);
+        self.run_intent(intent, cx);
+    }
+    /// Reversible audio adjustments are deliberate at the control itself.
+    pub fn apply_audio_now(&mut self, intent: Intent, cx: &mut Context<Self>) {
+        if self.fixture
+            || self.busy
+            || self.modal.is_open()
+            || !matches!(
+                intent,
+                Intent::Volume { .. } | Intent::Mute { .. } | Intent::DefaultSink { .. }
+            )
+        {
+            return;
+        }
+        self.run_intent(intent, cx);
+    }
+    fn run_intent(&mut self, intent: Intent, cx: &mut Context<Self>) {
         self.busy = true;
         cx.spawn(async move |weak, cx| {
             let (result, sample) = cx
                 .background_executor()
                 .spawn(async move {
                     let result = backend::apply(&intent);
-                    (result, backend::read())
+                    let sample=backend::read();
+                    let result=result.and_then(|()|if intent.applied(&sample) { Ok(()) } else { Err("Change requested, but not confirmed. Refresh to check actual state.") });
+                    (result, sample)
                 })
                 .await;
             let _ = weak.update(cx, |v, cx| {
                 v.accept(sample, cx);
                 v.busy = false;
                 v.status = match result {
-                    Ok(()) => {
-                        "Reviewed request sent. Read refreshed state to verify service result."
-                            .into()
-                    }
+                    Ok(()) => "Updated.".into(),
                     Err(e) => e.into(),
                 };
+                if v.page==Page::Connectivity {v.refresh_wifi(false,cx);}
                 cx.notify();
             });
         })

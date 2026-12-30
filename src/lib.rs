@@ -4,5 +4,6 @@ pub mod bundles;
 pub mod display;
 pub mod input_profile;
 pub mod model;
+pub mod network;
 pub mod shortcuts;
 pub mod wallpaper;

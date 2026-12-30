@@ -78,6 +78,32 @@ impl Intent {
             ),
         }
     }
+    /// Confirm the requested post-state against a fresh read, never just exit status.
+    pub fn applied(&self, current: &Snapshot) -> bool {
+        match self {
+            Self::Volume { expected, value } => current
+                .audio
+                .as_ref()
+                .is_some_and(|a| a.default == expected.default && a.volume == u16::from(*value)),
+            Self::Mute { expected } => current
+                .audio
+                .as_ref()
+                .is_some_and(|a| a.default == expected.default && a.muted != expected.muted),
+            Self::DefaultSink { target, .. } => {
+                current.audio.as_ref().is_some_and(|a| &a.default == target)
+            }
+            Self::Wifi { expected } => current
+                .wifi
+                .as_ref()
+                .is_some_and(|w| w.owner == expected.owner && w.enabled != expected.enabled),
+            Self::Bluetooth { expected } => current.bluetooth.iter().any(|b| {
+                b.owner == expected.owner
+                    && b.path == expected.path
+                    && b.address == expected.address
+                    && b.powered != expected.powered
+            }),
+        }
+    }
     /// Never apply against an unavailable, replaced or stale target.
     pub fn validate(&self, current: &Snapshot) -> bool {
         match self {

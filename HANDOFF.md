@@ -72,3 +72,18 @@ Strict 12 tests, all nine headless pages, actual private bundle/apply/export
 flow and compositor shortcut/input validation passed. The native Appearance
 fixture rendered at 100% and 125%; the Taskbar fixture retained its control
 positions. No host service, display or preference was changed.
+
+## First native daily-use controls
+Audio volume, mute and selection of an output now execute from the deliberate
+control directly and re-read the exact observed identity/state. The
+Connectivity page shows NetworkManager's cached nearby access points and an
+explicit scan action. Selecting an open network verifies exact BSSID/device
+and resulting active state; protected networks use NetworkManager's own
+interactive nmcli prompt in Ember (Foot fallback), with no credentials in
+Settings, command arguments, or logs. The user can refresh after completing
+the prompt. Native masked password entry, hidden/enterprise profiles,
+Bluetooth pairing/device controls, and actual physical radio changes remain
+follow-up work. Strict checks passed 14 tests, headless pages and private
+bundle/input/shortcut integration. Actual private Connectivity screenshot
+used only synthetic SSIDs; no host network joined, scanned, or disconnected
+by the checks.
