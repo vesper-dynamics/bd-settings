@@ -52,8 +52,8 @@ fn main() {
         cx.on_window_closed(|cx, _| cx.quit()).detach();
         bd_gui::start_theme_sync(
             cx,
-            bd_gui::DesktopTheme::Vesper,
-            fixture.then_some(bd_gui::DesktopTheme::Vesper),
+            bd_gui::DesktopTheme::Dark,
+            fixture.then_some(bd_gui::DesktopTheme::Dark),
         );
         let Ok(spec) = bd_gui::AppWindowSpec::standard("org.babydragon.settings") else {
             cx.quit();
