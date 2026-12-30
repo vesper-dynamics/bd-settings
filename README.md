@@ -14,7 +14,7 @@ Linux. **Development preview** — shared appearance updates live; hardware
 display changes remain startup configuration previews and physical desktop
 verification is ongoing.
 
-![Baby Dragon Control Center showing twelve shared color palettes and font scale controls](assets/screenshots/main.png)
+![Baby Dragon Control Center showing Material Dark and Light alongside personal palettes](assets/screenshots/main.png)
 
 *Real GPUI Control Center running in an isolated nested Wayland fixture. Controls are read-only in this capture.*
 
