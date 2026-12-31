@@ -1,7 +1,7 @@
-use super::{ControlCenter, wallpaper_page::render_image};
+use super::{ControlCenter, section, wallpaper_page::render_image};
 use bd_gui::{
-    ActionAvailability, ButtonVariant, DesktopTheme, FontScale, Role, TextField, action_button,
-    card, col, color, row, section_label,
+    ActionAvailability, ButtonVariant, DesktopTheme, FontScale, Icon, TextField, action_button,
+    col, note, row,
 };
 use bd_settings::{bundles, wallpaper};
 use bd_theme::{Theme, settings::ThemeStore};
@@ -297,19 +297,19 @@ impl ControlCenter {
                 preview = preview.child("Built-in wallpaper");
             }
         }
-        col().gap_4()
-            .child(card().p_3().child(section_label("Import appearance bundle"))
-              .child("Select the manifest from an extracted local bundle. Only its named sibling image is read. No icon installation or code execution.")
+        col().gap_3()
+            .child(section(Icon::Download, "Import appearance bundle")
+              .child(note("Select the manifest from an extracted local bundle. Only its named sibling image is read. No icon installation or code execution."))
               .child(self.bundles.source.clone())
               .child(row().gap_2().child(action_button("bundle-browse","Browse…",ButtonVariant::Secondary,available(!self.fixture&&!self.bundles.busy),cx.listener(|v,_,_,cx|v.browse_bundle(cx)))).child(action_button("bundle-preview","Preview bundle",ButtonVariant::Secondary,available(!self.fixture&&!self.bundles.busy),cx.listener(|v,_,_,cx|v.import_bundle(cx)))))
-              .child(row().gap_2().child(action_button("bundle-vesper","Preview Vesper Dusk",ButtonVariant::Secondary,available(example_available&&!self.fixture&&!self.bundles.busy),cx.listener(move|v,_,_,cx|{if let Some(path)=example.as_ref().and_then(|p|p.to_str()){v.bundles.source.update(cx,|f,cx|{let _=f.set_text(path,cx);});v.import_bundle(cx);}}))).when(!example_available,|r|r.child(div().text_color(color(Role::Muted)).child("Sample not installed"))))
+              .child(row().gap_2().child(action_button("bundle-vesper","Preview Vesper Dusk",ButtonVariant::Secondary,available(example_available&&!self.fixture&&!self.bundles.busy),cx.listener(move|v,_,_,cx|{if let Some(path)=example.as_ref().and_then(|p|p.to_str()){v.bundles.source.update(cx,|f,cx|{let _=f.set_text(path,cx);});v.import_bundle(cx);}}))).when(!example_available,|r|r.child(note("Sample not installed"))))
               .child(preview)
-              .child(action_button("bundle-apply","Apply reviewed bundle",ButtonVariant::Primary,available(valid&&!self.fixture&&!self.bundles.busy),cx.listener(|v,_,_,cx|v.apply_bundle(cx)))))
-            .child(card().p_3().child(section_label("Export current appearance"))
-              .child("Creates a new directory with the current palette, scale and wallpaper. Optional installed icon theme ID overrides only the exported manifest; default is the current theme/hicolor.")
+              .child(row().child(action_button("bundle-apply","Apply reviewed bundle",ButtonVariant::Primary,available(valid&&!self.fixture&&!self.bundles.busy),cx.listener(|v,_,_,cx|v.apply_bundle(cx))))))
+            .child(section(Icon::Send, "Export current appearance")
+              .child(note("Creates a new directory with the current palette, scale and wallpaper. Optional installed icon theme ID overrides only the exported manifest; default is the current theme/hicolor."))
               .child(self.bundles.name.clone()).child(self.bundles.icons.clone()).child(self.bundles.destination.clone())
-              .child(action_button("bundle-export","Export new bundle",ButtonVariant::Primary,available(!self.fixture&&!self.bundles.busy),cx.listener(|v,_,_,cx|v.export_bundle(cx))))
-              .child(div().text_color(color(Role::Muted)).child("Font family remains the system default. Icons use the named installed theme where supported and fall back when unavailable.")))
+              .child(row().child(action_button("bundle-export","Export new bundle",ButtonVariant::Primary,available(!self.fixture&&!self.bundles.busy),cx.listener(|v,_,_,cx|v.export_bundle(cx)))))
+              .child(note("Font family remains the system default. Icons use the named installed theme where supported and fall back when unavailable.")))
     }
 }
 

@@ -1,0 +1,41 @@
+#!/usr/bin/env bash
+# Drag the real Sound slider in a private nested desktop with a fake wpctl.
+# The fake is bind-mounted inside this namespace only; host audio is unreachable.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+root="$PWD"
+if [[ "${1:-}" != --isolated ]]; then
+    cargo build --locked --bin bd-settings
+    (cd ../bd-compositor && cargo build --locked)
+    (cd ../bd-desktop && cargo build --locked --example overview-input)
+    exec unshare --user --map-root-user --mount --net --pid --fork --kill-child --mount-proc --propagation private bash -c '
+      set -e
+      mount -t tmpfs -o mode=1777,size=256M tmpfs /tmp
+      mkdir -m1777 /tmp/.X11-unix
+      exec "$1/scripts/sound-smoke" --isolated
+    ' bash "$root"
+fi
+test "$(id -u)" = 0
+test "$$" = 1
+test "$(stat -f -c %T /tmp)" = tmpfs
+tmp=$(mktemp -d /tmp/bd-daily-driver-smoke.sound.XXXXXX)
+mkdir -p "$tmp"/{home,run,config,cache,data}
+chmod 700 "$tmp/run"
+cat > "$tmp/wpctl" <<'MOCK'
+#!/bin/sh
+state=/tmp/sound
+case "$*" in
+    'list audio sinks') printf '42\tFixture speakers\taudio/sink\t*\n';;
+    'inspect 42') printf '  * object.serial = "101"\n  * media.class = "Audio/Sink"\n  * node.name = "Fixture speakers"\n';;
+    'get-volume 42') printf 'Volume: %s\n' "$(cat "$state/volume")";;
+    # Slower than a pointer, as a busy real service would be.
+    'set-volume -l 1.0 42 '*) sleep .08; printf '%s' "$5" > "$state/volume"; printf '%s\n' "$5" >> "$state/log";;
+    *) exit 1;;
+esac
+MOCK
+chmod +x "$tmp/wpctl"
+mkdir /tmp/sound
+printf 0.30 > /tmp/sound/volume
+: > /tmp/sound/log
+mount --bind "$tmp/wpctl" /usr/bin/wpctl
+env -i PATH=/usr/bin:/bin USER=fixture HOME="$tmp/home" XDG_RUNTIME_DIR="$tmp/run" XDG_CONFIG_HOME="$tmp/config" XDG_CACHE_HOME="$tmp/cache" XDG_DATA_HOME="$tmp/data" DBUS_SYSTEM_BUS_ADDRESS="unix:path=$tmp/no-system-bus" LIBGL_ALWAYS_SOFTWARE=1 VK_DRIVER_FILES=/usr/share/vulkan/icd.d/lvp_icd.json QT_QPA_PLATFORM=offscreen BD_DAILY_SMOKE=private TMPROOT="$tmp" ROOT="$root" timeout -k 2s 40s "$root/../baby-dragon/scripts/private-bus" python3 -B "$root/scripts/sound-probe.py" || { cat "$tmp"/*.log; exit 1; }

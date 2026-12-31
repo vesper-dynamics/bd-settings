@@ -8,14 +8,14 @@ mod shortcut_page;
 mod system_pages;
 mod wallpaper_page;
 use bd_fetch::graphics::Display;
-use bd_gui::{DesktopTheme, FontScale, TextField, interaction::ModalScope};
+use bd_gui::{DesktopTheme, FontScale, Icon, TextField, interaction::ModalScope};
 use bd_settings::{
     backend, display,
-    model::{Intent, Snapshot},
+    model::{Intent, Sink, Snapshot},
     network,
 };
 use bd_settings::{shortcuts, wallpaper};
-use gpui::{AppContext, Context, Entity, Window};
+use gpui::{AppContext, Context, Div, Entity, ParentElement, SharedString, Styled, Window};
 use std::collections::BTreeMap;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -60,6 +60,19 @@ impl Page {
             Self::Shortcuts => "Shortcuts",
         }
     }
+    pub fn icon(self) -> Icon {
+        match self {
+            Self::Appearance => Icon::Contrast,
+            Self::Taskbar => Icon::PanelBottom,
+            Self::Bundles => Icon::Download,
+            Self::Wallpaper => Icon::Image,
+            Self::Display => Icon::Monitor,
+            Self::Input => Icon::Mouse,
+            Self::Audio => Icon::Speaker,
+            Self::Connectivity => Icon::Network,
+            Self::Shortcuts => Icon::Keyboard,
+        }
+    }
     pub fn detail(self) -> &'static str {
         match self {
             Self::Appearance => "Colors and text size",
@@ -73,6 +86,13 @@ impl Page {
             Self::Shortcuts => "Keyboard shortcuts",
         }
     }
+}
+/// One subject on a page: the quick settings tile, with room for full controls.
+fn section(icon: Icon, title: impl Into<SharedString>) -> Div {
+    bd_gui::tile()
+        .p_3()
+        .gap_2()
+        .child(bd_gui::tile_title(icon, title))
 }
 pub struct ControlCenter {
     pub page: Page,
@@ -90,7 +110,8 @@ pub struct ControlCenter {
     pub resolution: usize,
     pub refresh: Entity<TextField>,
     pub vrr: bool,
-    pub volume: Entity<TextField>,
+    /// Latest volume asked for and its output, until the system confirms it.
+    pub wanted_volume: Option<(Sink, u8)>,
     pub sample: Snapshot,
     pub pending: Option<Intent>,
     pub networks: Result<Vec<network::Network>, &'static str>,
@@ -108,10 +129,7 @@ impl ControlCenter {
     pub fn new(page: Page, fixture: bool, cx: &mut Context<Self>) -> Self {
         let refresh =
             cx.new(|cx| TextField::new("Refresh rate", "Hz", "60", 16, cx).expect("valid field"));
-        let volume =
-            cx.new(|cx| TextField::new("Volume percent", "0–100", "", 4, cx).expect("valid field"));
         cx.observe(&refresh, |_, _, cx| cx.notify()).detach();
-        cx.observe(&volume, |_, _, cx| cx.notify()).detach();
         let wallpaper = wallpaper_page::WallpaperPanel::new(fixture, cx);
         cx.observe(&wallpaper.path, |view, field, cx| {
             view.wallpaper.path_edited(field.read(cx).text());
@@ -134,7 +152,7 @@ impl ControlCenter {
             resolution: 0,
             refresh,
             vrr: false,
-            volume,
+            wanted_volume: None,
             sample: Snapshot::default(),
             pending: None,
             networks: if fixture {
@@ -211,14 +229,7 @@ impl ControlCenter {
     }
 
     fn accept(&mut self, sample: Snapshot, cx: &mut Context<Self>) {
-        let value = sample
-            .audio
-            .as_ref()
-            .map_or(String::new(), |a| a.volume.min(100).to_string());
         self.sample = sample;
-        self.volume.update(cx, |field, cx| {
-            let _ = field.set_text(value, cx);
-        });
         cx.notify();
     }
     pub fn refresh(&mut self, show_status: bool, cx: &mut Context<Self>) {
@@ -254,6 +265,7 @@ impl ControlCenter {
                 view.accept_shortcuts(shortcuts, cx);
                 view.wallpaper.accept_saved(wallpaper, cx);
                 view.busy = false;
+                view.send_volume(cx);
                 if show_status {
                     view.status = "Refreshed. No changes made.".into();
                 }
@@ -299,17 +311,46 @@ impl ControlCenter {
         if self.fixture
             || self.busy
             || self.modal.is_open()
-            || !matches!(
-                intent,
-                Intent::Volume { .. } | Intent::Mute { .. } | Intent::DefaultSink { .. }
-            )
+            || !matches!(intent, Intent::Mute { .. } | Intent::DefaultSink { .. })
         {
             return;
         }
         self.run_intent(intent, cx);
     }
+    /// Follow the slider. While one change is being applied, only the newest
+    /// value waits, so a drag never queues up stale volumes.
+    pub fn set_volume(&mut self, value: u8, cx: &mut Context<Self>) {
+        if self.fixture || self.modal.is_open() {
+            return;
+        }
+        if let Some(audio) = &self.sample.audio {
+            self.wanted_volume = Some((audio.default.clone(), value));
+            self.send_volume(cx);
+            cx.notify();
+        }
+    }
+    fn send_volume(&mut self, cx: &mut Context<Self>) {
+        if self.busy {
+            return;
+        }
+        let (Some((sink, value)), Some(expected)) = (&self.wanted_volume, &self.sample.audio)
+        else {
+            self.wanted_volume = None;
+            return;
+        };
+        if *sink != expected.default || expected.volume == u16::from(*value) {
+            self.wanted_volume = None;
+            return;
+        }
+        let (expected, value) = (expected.clone(), *value);
+        self.run_intent(Intent::Volume { expected, value }, cx);
+    }
     fn run_intent(&mut self, intent: Intent, cx: &mut Context<Self>) {
         self.busy = true;
+        let volume = match intent {
+            Intent::Volume { value, .. } => Some(value),
+            _ => None,
+        };
         cx.spawn(async move |weak, cx| {
             let (result, sample) = cx
                 .background_executor()
@@ -323,7 +364,14 @@ impl ControlCenter {
             let _ = weak.update(cx, |v, cx| {
                 v.accept(sample, cx);
                 v.busy = false;
+                if v.wanted_volume.as_ref().map(|(_, value)| *value) == volume {
+                    v.wanted_volume = None;
+                } else {
+                    v.send_volume(cx);
+                }
                 v.status = match result {
+                    // The slider itself shows the new volume.
+                    Ok(()) if volume.is_some() => String::new(),
                     Ok(()) => "Updated.".into(),
                     Err(e) => e.into(),
                 };

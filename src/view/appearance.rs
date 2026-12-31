@@ -1,7 +1,7 @@
-use super::ControlCenter;
+use super::{ControlCenter, section};
 use bd_gui::{
-    ActionAvailability, ButtonVariant, DesktopTheme, FontScale, Role, action_button, col, color,
-    row, section_label,
+    ActionAvailability, ButtonVariant, DesktopTheme, FontScale, Icon, Role, action_button, col,
+    color, note, row, slider, tile, tile_title,
 };
 use gpui::{Context, Div, div, prelude::*, px};
 
@@ -75,13 +75,14 @@ impl ControlCenter {
         }
         let allowed = !self.fixture && self.theme_draft != active && self.theme_before == active;
         let sync_error = bd_gui::theme_sync_error(cx);
-        col().gap_4().child(self.scale_card(cx)).child(
-            col()
+        col().gap_3().child(self.scale_card(cx)).child(
+            tile()
+                .p_3()
                 .gap_2()
                 .child(
                     row()
                         .justify_between()
-                        .child(section_label("Colors"))
+                        .child(tile_title(Icon::Contrast, "Colors"))
                         .child(action_button(
                             "apply-theme",
                             "Apply palette",
@@ -150,36 +151,76 @@ impl ControlCenter {
                     .text_color(color(Role::Muted))
                     .child("App controls and documents"),
             );
-        col().gap_2().child(section_label("Text size")).child(preview)
-            .child(row().gap_2().flex_wrap()
-                .child(action_button("scale-down", "−", ButtonVariant::Secondary, available(draft.percent() > FontScale::MIN), cx.listener(|v,_,_,cx| {
-                    let p=v.scale_draft.percent().saturating_sub(5).max(FontScale::MIN);
-                    v.scale_before=bd_gui::active_font_scale();
-                    v.scale_draft=FontScale::new(p).expect("validated scale");
-                    cx.notify();
-                })))
-                .child(div().text_size(bd_gui::TypeScale::md()).child(format!("{}%",draft.percent())))
-                .child(action_button("scale-up", "+", ButtonVariant::Secondary, available(draft.percent() < FontScale::MAX), cx.listener(|v,_,_,cx| {
-                    let p=(v.scale_draft.percent()+5).min(FontScale::MAX);
-                    v.scale_before=bd_gui::active_font_scale();
-                    v.scale_draft=FontScale::new(p).expect("validated scale");
-                    cx.notify();
-                })))
-                .child(action_button("scale-reset", "Reset", ButtonVariant::Ghost, available(draft != FontScale::DEFAULT), cx.listener(|v,_,_,cx| {
-                    v.scale_before=bd_gui::active_font_scale();
-                    v.scale_draft=FontScale::DEFAULT;
-                    cx.notify();
-                })))
-                .child(div().flex_1())
-                .when(draft != active, |d| d.child(div().text_size(bd_gui::TypeScale::sm()).text_color(color(Role::Muted)).child(format!("Current · {}%",active.percent()))))
-                .child(action_button("apply-scale","Apply text size",ButtonVariant::Primary,available(can_apply),cx.listener(|v,_,_,cx| {
-                    if !v.fixture && v.scale_before == bd_gui::active_font_scale() && bd_gui::choose_shared_font_scale(cx,v.scale_draft) {
-                        v.status="Text size change requested; apps update after save.".into();
-                    } else {
-                        v.status="Scale not applied; choose the desired scale again.".into();
-                    }
-                    cx.notify();
-                }))))
-            .child(div().text_size(bd_gui::TypeScale::sm()).text_color(color(Role::Muted)).child("80–150% · shared app text and controls. Terminal fonts and fixed-size labels are unchanged."))
+        section(Icon::Document, "Text size")
+            .child(preview)
+            .child(
+                row()
+                    .child(
+                        slider(
+                            "text-size",
+                            "Text size",
+                            draft.percent() as u8,
+                            FontScale::MIN as u8..=FontScale::MAX as u8,
+                        )
+                        .step(5)
+                        .on_change(cx.processor(
+                            |v: &mut Self, value: u8, _, cx| {
+                                v.scale_before = bd_gui::active_font_scale();
+                                v.scale_draft = FontScale::new(value.into())
+                                    .expect("slider stays in the supported range");
+                                cx.notify();
+                            },
+                        )),
+                    )
+                    .child(
+                        div()
+                            .w(px(44.))
+                            .text_right()
+                            .text_size(bd_gui::TypeScale::sm())
+                            .child(format!("{}%", draft.percent())),
+                    ),
+            )
+            .child(
+                row()
+                    .justify_end()
+                    .child(
+                        note(if draft != active {
+                            format!("Now {}%. Terminals keep their own size.", active.percent())
+                        } else {
+                            "Terminals keep their own size.".into()
+                        })
+                        .flex_1(),
+                    )
+                    .child(action_button(
+                        "scale-reset",
+                        "Reset",
+                        ButtonVariant::Ghost,
+                        available(draft != FontScale::DEFAULT),
+                        cx.listener(|v, _, _, cx| {
+                            v.scale_before = bd_gui::active_font_scale();
+                            v.scale_draft = FontScale::DEFAULT;
+                            cx.notify();
+                        }),
+                    ))
+                    .child(action_button(
+                        "apply-scale",
+                        "Apply text size",
+                        ButtonVariant::Primary,
+                        available(can_apply),
+                        cx.listener(|v, _, _, cx| {
+                            if !v.fixture
+                                && v.scale_before == bd_gui::active_font_scale()
+                                && bd_gui::choose_shared_font_scale(cx, v.scale_draft)
+                            {
+                                v.status =
+                                    "Text size change requested; apps update after save.".into();
+                            } else {
+                                v.status =
+                                    "Scale not applied; choose the desired scale again.".into();
+                            }
+                            cx.notify();
+                        }),
+                    )),
+            )
     }
 }

@@ -1,8 +1,7 @@
 //! Draft-only keybinding editor; normalizing validator belongs to compositor.
-use super::ControlCenter;
+use super::{ControlCenter, section};
 use bd_gui::{
-    ActionAvailability, ButtonVariant, Role, TextField, action_button, card, col, color, row,
-    section_label,
+    ActionAvailability, ButtonVariant, Icon, Role, TextField, action_button, col, color, note, row,
 };
 use bd_settings::shortcuts::{self, Config, Loaded, Plan};
 use gpui::{AppContext, Context, Div, Window, div, prelude::*, px};
@@ -108,9 +107,9 @@ impl ControlCenter {
     }
     pub fn shortcuts_page(&self, cx: &mut Context<Self>) -> Div {
         let Ok(loaded) = &self.shortcut_state else {
-            return card().p_3().child(section_label("Shortcut editor unavailable"))
+            return section(Icon::Keyboard, "Shortcut editor unavailable")
                 .child(self.shortcut_state.as_ref().err().cloned().unwrap_or_default())
-                .child(div().text_size(bd_gui::TypeScale::sm()).text_color(color(Role::Muted)).child("Update bd-compositor and Refresh. No inferred schema or settings writes are attempted."));
+                .child(note("Update bd-compositor and Refresh. No inferred schema or settings writes are attempted."));
         };
         let draft = self.draft(cx);
         let changed = draft.as_ref().is_ok_and(|d| d != &loaded.current);
@@ -146,12 +145,12 @@ impl ControlCenter {
             );
         }
         col().gap_3()
-            .child(card().p_3().child(section_label("Global shortcuts · next Baby Dragon session"))
-                .child(div().text_size(bd_gui::TypeScale::sm()).text_color(color(Role::Muted)).child(
+            .child(section(Icon::Keyboard, "Shortcuts for the next session")
+                .child(note(
                     if loaded.persisted{"Loaded saved config. It may differ from the current session's active shortcuts."}else{"Default bindings; no custom settings file exists."}))
-                .child(row().gap_3().child(div().flex_1().text_color(color(Role::Muted)).text_size(bd_gui::TypeScale::sm()).child("Action"))
-                    .child(div().w(px(128.)).text_color(color(Role::Muted)).text_size(bd_gui::TypeScale::sm()).child("Saved / default"))
-                    .child(div().w(px(164.)).text_color(color(Role::Muted)).text_size(bd_gui::TypeScale::sm()).child("Draft")))
+                .child(row().gap_3().child(note("Action").flex_1())
+                    .child(note("Saved / default").w(px(128.)))
+                    .child(note("Draft").w(px(164.))))
                 .child(rows)
                 .child(div().text_size(bd_gui::TypeScale::sm()).text_color(color(if draft.is_err(){Role::Error}else{Role::Muted})).child(explanation))
                 .child(row().justify_end()
@@ -160,10 +159,10 @@ impl ControlCenter {
                     .child(action_button("shortcut-review","Review bindings",ButtonVariant::Primary,
                         if self.busy{ActionAvailability::Busy}else if changed{ActionAvailability::Ready}else{ActionAvailability::Disabled},
                         cx.listener(|v,_,w,cx|v.review_shortcuts(w,cx)))))
-                .child(div().text_size(bd_gui::TypeScale::sm()).text_color(color(Role::Muted)).child("Use Super or Alt with A–Z, Space, Enter, Tab or arrow key names. Exact capitalization. Duplicate bindings are rejected. Refresh discards the unsaved draft.")))
-            .child(card().p_3().child(section_label("Reserved / immutable"))
-                .children(loaded.schema.reserved.iter().map(|r|row().py_1().child(bd_gui::kbd(r.clone()))))
-                .child(div().text_size(bd_gui::TypeScale::sm()).text_color(color(Role::Muted)).child("Workspace switching, overview, tiling, media and recovery/VT keys cannot be edited here.")))
+                .child(note("Use Super or Alt with A–Z, Space, Enter, Tab or arrow key names. Exact capitalization. Duplicate bindings are rejected. Refresh discards the unsaved draft.")))
+            .child(section(Icon::Lock, "Fixed shortcuts")
+                .child(row().flex_wrap().children(loaded.schema.reserved.iter().map(|r|bd_gui::kbd(r.clone()))))
+                .child(note("Workspace switching, overview, tiling, media and recovery/VT keys cannot be edited here.")))
     }
     pub fn shortcut_dialog(&self, plan: &Plan, cx: &mut Context<Self>) -> Div {
         self.modal.dialog("Review shortcut configuration",540.,col().gap_3()

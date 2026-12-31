@@ -1,8 +1,8 @@
 //! Explicit wallpaper selection, bounded preview and review state. Browsing or
 //! loading a preview never persists settings or changes a host desktop.
-use super::ControlCenter;
+use super::{ControlCenter, section};
 use bd_gui::{
-    ActionAvailability, ButtonVariant, Role, TextField, action_button, card, col, color, row,
+    ActionAvailability, ButtonVariant, Icon, Role, TextField, action_button, col, color, note, row,
     section_label,
 };
 use bd_settings::wallpaper::{self, Review};
@@ -315,19 +315,19 @@ impl ControlCenter {
                 ))
             });
         col().gap_3()
-            .child(card().p_3().child(section_label("Saved Baby Dragon background")).child(div().text_size(bd_gui::TypeScale::base()).child(saved))
-                .child(div().text_size(bd_gui::TypeScale::sm()).text_color(color(Role::Muted)).child("Changes apply to Baby Dragon only, not Plasma or any other desktop.")))
-            .child(card().p_3().child(section_label("Choose wallpaper"))
+            .child(section(Icon::Check, "Current wallpaper").child(div().text_size(bd_gui::TypeScale::base()).child(saved))
+                .child(note("Changes apply to Baby Dragon only, not Plasma or any other desktop.")))
+            .child(section(Icon::Image, "Choose wallpaper")
                 .child(row().gap_2().child(div().flex_1().min_w(px(0.)).child(s.path.clone()))
                     .child(action_button("browse-wallpaper","Browse…",ButtonVariant::Secondary,available,cx.listener(|v,_,_,cx|v.browse_wallpaper(cx))))
                     .child(action_button("preview-wallpaper","Preview",ButtonVariant::Secondary,
                         if !Path::new(s.path.read(cx).text()).is_absolute(){ActionAvailability::Disabled}else{available},
                         cx.listener(|v,_,_,cx|{let path=PathBuf::from(v.wallpaper.path.read(cx).text());v.preview_wallpaper(path,cx);}))))
-                .child(preview).child(div().text_size(bd_gui::TypeScale::sm()).text_color(color(Role::Muted)).child(draft))
+                .child(preview).child(note(draft))
                 .child(row().justify_between().child(action_button("default-wallpaper","Use default",ButtonVariant::Secondary,available,cx.listener(|v,_,_,cx|v.default_wallpaper(cx))))
                     .child(action_button("review-wallpaper","Review wallpaper",ButtonVariant::Primary,if s.review().is_ok(){available}else{ActionAvailability::Disabled},cx.listener(|v,_,w,cx|v.review_wallpaper(w,cx)))))
-                .child(div().text_size(bd_gui::TypeScale::sm()).text_color(color(Role::Muted)).child(s.note.clone()))
-                .child(div().text_size(bd_gui::TypeScale::sm()).text_color(color(Role::Muted)).child("PNG/JPEG/WebP · 32 MiB encoded · 8192 px edge · 32 Mi-pixel limit. The original file is never copied, rewritten or deleted.")))
+                .child(note(s.note.clone()))
+                .child(note("PNG/JPEG/WebP · 32 MiB encoded · 8192 px edge · 32 Mi-pixel limit. The original file is never copied, rewritten or deleted.")))
     }
     pub fn wallpaper_dialog(&self, plan: &Review, cx: &mut Context<Self>) -> Div {
         self.modal.dialog("Review Baby Dragon wallpaper",540.,col().gap_3()

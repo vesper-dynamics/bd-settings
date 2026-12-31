@@ -1,8 +1,8 @@
 use super::{ControlCenter, Page};
 use bd_gui::{
     ActionAvailability, ButtonVariant, Icon, Role, action_button, canvas_bg, col, color, divider_h,
-    drag_spacer, header_window_buttons, icon_view, keyboard_group, resize_grips, row,
-    titlebar_shell,
+    drag_spacer, header_window_buttons, icon_button, icon_view, keyboard_group, note, resize_grips,
+    row, titlebar_shell,
 };
 use gpui::{Context, Div, Window, div, prelude::*, px};
 
@@ -31,20 +31,18 @@ impl ControlCenter {
                     }),
             )
             .when(!self.fixture, |d| {
-                d.child(action_button(
-                    "refresh",
-                    if self.busy {
-                        "Refreshing…"
-                    } else {
-                        "Refresh"
-                    },
-                    ButtonVariant::Ghost,
-                    if self.busy {
-                        ActionAvailability::Busy
-                    } else {
-                        ActionAvailability::Ready
-                    },
-                    cx.listener(|v, _, _, cx| {
+                d.child(
+                    icon_button(
+                        "refresh",
+                        Icon::Refresh,
+                        if self.busy {
+                            "Refreshing…"
+                        } else {
+                            "Refresh"
+                        },
+                        self.busy,
+                    )
+                    .on_click(cx.listener(|v, _, _, cx| {
                         if v.page == Page::Taskbar {
                             v.taskbar.update(cx, |taskbar, cx| taskbar.refresh(cx));
                         } else {
@@ -53,8 +51,8 @@ impl ControlCenter {
                                 v.refresh_wifi(false, cx);
                             }
                         }
-                    }),
-                ))
+                    })),
+                )
             })
             .child(drag_spacer(client))
             .child(header_window_buttons(w, |_, w, _| w.remove_window()))
@@ -95,8 +93,7 @@ impl gpui::Render for ControlCenter {
             .gap_1()
             .w(px(190.))
             .flex_none()
-            .p_3()
-            .bg(color(Role::Panel));
+            .p_3();
         for p in Page::ALL {
             sidebar = sidebar.child(
                 bd_gui::list_row(p.name(), self.page == p)
@@ -104,9 +101,23 @@ impl gpui::Render for ControlCenter {
                     .role(gpui::Role::Button)
                     .aria_label(p.name())
                     .aria_selected(self.page == p)
-                    .child(div().text_size(bd_gui::scale_font(px(14.))).child(p.name()))
+                    .py_2()
+                    .child(
+                        row()
+                            .child(icon_view(
+                                p.icon(),
+                                18.,
+                                if self.page == p {
+                                    Role::Accent
+                                } else {
+                                    Role::Muted
+                                },
+                            ))
+                            .child(div().text_size(bd_gui::TypeScale::base()).child(p.name())),
+                    )
                     .on_click(cx.listener(move |v, _, _, cx| {
                         v.page = p;
+                        v.wanted_volume = None;
                         if p == Page::Connectivity {
                             v.refresh_wifi(false, cx);
                         }
@@ -136,11 +147,9 @@ impl gpui::Render for ControlCenter {
             .flex()
             .flex_col()
             .bg(canvas_bg())
-            .text_size(bd_gui::scale_font(px(16.)))
+            .text_size(bd_gui::TypeScale::base())
             .text_color(color(Role::Body))
             .child(self.chrome(w, cx))
-            // Keep the page geometry aligned with its existing taskbar controls.
-            .when(self.page == Page::Taskbar, |d| d.child(divider_h()))
             .child(
                 div().flex().flex_1().min_h(px(0.)).child(sidebar).child(
                     col()
@@ -158,12 +167,7 @@ impl gpui::Render for ControlCenter {
                                             .text_size(bd_gui::scale_font(px(22.)))
                                             .child(self.page.name()),
                                     )
-                                    .child(
-                                        div()
-                                            .text_size(bd_gui::scale_font(px(12.)))
-                                            .text_color(color(Role::Muted))
-                                            .child(self.page.detail()),
-                                    ),
+                                    .child(note(self.page.detail())),
                             ),
                         )
                         .child(
@@ -198,14 +202,7 @@ impl gpui::Render for ControlCenter {
                                         },
                                     ),
                             )
-                            .when(self.fixture, |d| {
-                                d.child(
-                                    div()
-                                        .text_size(bd_gui::scale_font(px(12.)))
-                                        .text_color(color(Role::Muted))
-                                        .child("Fixture · read-only"),
-                                )
-                            }),
+                            .when(self.fixture, |d| d.child(note("Fixture · read-only"))),
                     )
                 },
             )

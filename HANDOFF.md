@@ -87,3 +87,11 @@ follow-up work. Strict checks passed 14 tests, headless pages and private
 bundle/input/shortcut integration. Actual private Connectivity screenshot
 used only synthetic SSIDs; no host network joined, scanned, or disconnected
 by the checks.
+
+## 2026-12-31 · Quick settings look
+
+Every page is built from `section` in `view/mod.rs`, a roomier `bd_gui` tile.
+Volume is the shared slider; `wanted_volume` keeps only the newest value while
+one change is applied. Wi-Fi and Bluetooth switches still open a review.
+`scripts/sound-smoke` drags the real slider against a fake wpctl.
+Next, once approved: grow quick settings into these pages, then detach.
