@@ -30,7 +30,6 @@ impl ControlCenter {
                         })
                     }),
             )
-            .child(drag_spacer(client))
             .when(!self.fixture, |d| {
                 d.child(action_button(
                     "refresh",
@@ -57,6 +56,7 @@ impl ControlCenter {
                     }),
                 ))
             })
+            .child(drag_spacer(client))
             .child(header_window_buttons(w, |_, w, _| w.remove_window()))
     }
     fn dialog(&self, cx: &mut Context<Self>) -> Div {
