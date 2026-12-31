@@ -100,7 +100,8 @@ fn parse(text: &str) -> Vec<Network> {
         let [active, ssid, bssid, interface, signal, security] = fields.as_slice() else {
             continue;
         };
-        if !matches!(active.as_str(), "*" | "")
+        // nmcli marks every other network with a space.
+        if !matches!(active.as_str(), "*" | " " | "")
             || ssid.is_empty()
             || ssid.len() > 256
             || !valid_bssid(bssid)
@@ -232,7 +233,7 @@ pub fn join(network: &Network) -> Result<Join, &'static str> {
 /// Synthetic fixture: never draw real SSIDs in checks or gallery captures.
 pub fn fixture() -> Vec<Network> {
     parse(
-        "*:Studio Wi-Fi:00\\:11\\:22\\:33\\:44\\:55:wlan0:91:WPA2\n:Guest:00\\:11\\:22\\:33\\:44\\:66:wlan0:62:--\n:Workshop:00\\:11\\:22\\:33\\:44\\:77:wlan0:44:WPA3",
+        "*:Studio Wi-Fi:00\\:11\\:22\\:33\\:44\\:55:wlan0:91:WPA2\n :Guest:00\\:11\\:22\\:33\\:44\\:66:wlan0:62:--\n :Workshop:00\\:11\\:22\\:33\\:44\\:77:wlan0:44:WPA3",
     )
 }
 
@@ -242,7 +243,7 @@ mod tests {
     #[test]
     fn escaped_fields_exact_identity_and_no_untrusted_argv() {
         let rows = parse(
-            ":Room\\: west\\\\desk:00\\:11\\:22\\:33\\:44\\:55:wlan0:75:WPA2\n:bad:malicious:wlan0:80:--\n:bad:00\\:11\\:22\\:33\\:44\\:66:--bad:80:--",
+            " :Room\\: west\\\\desk:00\\:11\\:22\\:33\\:44\\:55:wlan0:75:WPA2\n:bad:malicious:wlan0:80:--\n:bad:00\\:11\\:22\\:33\\:44\\:66:--bad:80:--",
         );
         assert_eq!(rows.len(), 1);
         assert_eq!(rows[0].ssid, "Room: west\\desk");
