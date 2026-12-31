@@ -17,8 +17,8 @@ use bd_settings::{
 };
 use bd_settings::{shortcuts, wallpaper};
 use gpui::{
-    App, AppContext, Context, Div, Entity, ParentElement, SharedString, Styled, Window,
-    WindowHandle,
+    App, AppContext, Context, Div, Entity, ParentElement, Pixels, SharedString, Size, Styled,
+    Window, WindowHandle,
 };
 use std::collections::BTreeMap;
 
@@ -130,14 +130,20 @@ pub struct ControlCenter {
     pub pending_wallpaper: Option<wallpaper::Review>,
     pub modal: ModalScope,
 }
-/// The ordinary Settings window around these pages.
+/// The ordinary Settings window around these pages, optionally of one size.
 pub fn open_window(
     cx: &mut App,
+    size: Option<Size<Pixels>>,
     pages: impl FnOnce(&mut App) -> Entity<ControlCenter> + 'static,
 ) -> gpui::Task<gpui::Result<WindowHandle<ControlCenter>>> {
     let mut options = bd_gui::AppWindowSpec::standard("org.babydragon.settings")
         .expect("valid Settings window")
         .options(cx, None);
+    if let (Some(size), Some(gpui::WindowBounds::Windowed(bounds))) =
+        (size, &mut options.window_bounds)
+    {
+        bounds.size = size;
+    }
     #[cfg(target_os = "linux")]
     {
         options.window_background = gpui::WindowBackgroundAppearance::Transparent;

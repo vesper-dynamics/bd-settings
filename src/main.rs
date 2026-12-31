@@ -69,7 +69,7 @@ fn main() {
             return view::panel::open(pages, request, cx);
         }
         cx.on_window_closed(|cx, _| cx.quit()).detach();
-        let opening = view::open_window(cx, move |cx| {
+        let opening = view::open_window(cx, None, move |cx| {
             cx.new(|cx| ControlCenter::new(page, fixture, cx))
         });
         cx.spawn(async move |cx| match opening.await {

@@ -104,3 +104,6 @@ where the pages are. Unsaved changes warn on Back and move to a window on an
 outside click; a new page draft must be added to `ControlCenter::unsaved`.
 File pickers and Wi-Fi password prompts first call `panel::uncover`, because
 the panel would cover them. That path has no graphical test yet.
+Dragging the header opens the window, then hands the drag to the compositor.
+The panel stays, unseen, until the button is released: a drag whose first
+surface disappears is cancelled.

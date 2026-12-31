@@ -9,8 +9,8 @@ use bd_gui::{
     motion::{MORPH, MotionValue},
 };
 use gpui::{
-    App, AsyncApp, Context, Entity, EventEmitter, FocusHandle, WeakEntity, Window, WindowHandle,
-    div, prelude::*, px,
+    App, AsyncApp, Context, Entity, EventEmitter, FocusHandle, MouseButton, MouseMoveEvent, Pixels,
+    Point, WeakEntity, Window, WindowHandle, div, prelude::*, px,
 };
 use std::time::{Duration, Instant};
 
@@ -23,10 +23,12 @@ pub enum Place {
     Window,
 }
 /// What a page or its header asks of the panel around it.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Ask {
     Back,
     Window,
+    /// The header was pressed here; moving on pulls the panel loose.
+    Grip(Point<Pixels>),
 }
 impl EventEmitter<Ask> for ControlCenter {}
 
@@ -57,6 +59,10 @@ struct Grown {
     extent: MotionValue,
     ready: bool,
     shrinking: bool,
+    grip: Option<Point<Pixels>>,
+    /// The button that pulled the panel loose is still down. The compositor
+    /// ends a drag whose first surface is gone, so stay, unseen, until then.
+    held: bool,
     /// Going back once more gives up unsaved changes.
     warned: bool,
 }
@@ -77,7 +83,7 @@ pub fn open(control: Entity<ControlCenter>, request: PanelRequest, cx: &mut App)
     cx.on_window_closed(move |cx, _| {
         if cx.windows().is_empty() && kept.read(cx).place != Place::Moving {
             if kept.read(cx).place == Place::Panel && kept.read(cx).unsaved(cx) {
-                to_window(kept.clone(), None, cx);
+                to_window(kept.clone(), None, false, cx);
             } else {
                 finish(&kept, cx);
             }
@@ -92,7 +98,10 @@ pub fn open(control: Entity<ControlCenter>, request: PanelRequest, cx: &mut App)
         };
         cx.update(|cx| {
             cx.subscribe(&control, move |control, ask, cx| match ask {
-                Ask::Window => to_window(control, Some(panel), cx),
+                Ask::Window => to_window(control, Some(panel), false, cx),
+                Ask::Grip(at) => {
+                    let _ = panel.update(cx, |p, _, _| p.grip = Some(*at));
+                }
                 Ask::Back => {
                     let _ = panel.update(cx, |p, _, cx| p.back(cx));
                 }
@@ -102,7 +111,7 @@ pub fn open(control: Entity<ControlCenter>, request: PanelRequest, cx: &mut App)
         let mut messages = link::receive(std::io::stdin());
         while let Ok(message) = messages.recv().await {
             if message == link::WINDOW {
-                cx.update(|cx| to_window(control.clone(), Some(panel), cx));
+                cx.update(|cx| to_window(control.clone(), Some(panel), false, cx));
             }
         }
         // The shell has quick settings back, closed the panel, or is gone.
@@ -139,29 +148,46 @@ fn finish(control: &Entity<ControlCenter>, cx: &mut App) {
     .detach();
 }
 
-/// The same pages, drafts included, in an ordinary window.
-fn to_window(control: Entity<ControlCenter>, panel: Option<WindowHandle<Grown>>, cx: &mut App) {
+/// The same pages, drafts included, in an ordinary window. It takes the place
+/// and size of the panel and, while `held`, follows the pointer.
+fn to_window(
+    control: Entity<ControlCenter>,
+    panel: Option<WindowHandle<Grown>>,
+    held: bool,
+    cx: &mut App,
+) {
     if control.read(cx).place != Place::Panel {
         return;
     }
     control.update(cx, |v, _| v.place = Place::Moving);
     let shown = control.clone();
-    let opening = super::open_window(cx, move |_| shown);
     cx.spawn(async move |cx| {
-        if let Err(error) = opening.await {
-            eprintln!("Cannot open Settings: {error}");
-            return cx.update(|cx| cx.quit());
-        }
-        cx.update(|cx| {
-            control.update(cx, |v, cx| {
-                v.place = Place::Window;
-                cx.notify();
-            });
-            if let Some(panel) = panel {
-                let _ = panel.update(cx, |_, w, _| w.remove_window());
+        let size = panel.and_then(|p| p.update(cx, |_, w, _| w.viewport_size()).ok());
+        let opening = cx.update(|cx| super::open_window(cx, size, move |_| shown));
+        let window = match opening.await {
+            Ok(window) => window,
+            Err(error) => {
+                eprintln!("Cannot open Settings: {error}");
+                return cx.update(|cx| cx.quit());
             }
-            link::send(std::io::stdout(), link::WINDOW);
-            cx.activate(true);
+        };
+        // The panel stays until the window has been drawn beneath it.
+        let _ = window.update(cx, |v, w, cx| {
+            v.place = Place::Window;
+            cx.notify();
+            w.on_next_frame(move |w, _| {
+                w.on_next_frame(move |w, cx| {
+                    if held {
+                        w.start_window_move();
+                    }
+                    if let Some(panel) = panel {
+                        let _ = panel.update(cx, |p, w, cx| p.leave(w, cx));
+                    }
+                    link::send(std::io::stdout(), link::WINDOW);
+                    cx.activate(true);
+                });
+                w.refresh();
+            });
         });
     })
     .detach();
@@ -178,7 +204,22 @@ impl Grown {
             extent: MotionValue::new(0., now),
             ready: false,
             shrinking: false,
+            grip: None,
+            held: false,
             warned: false,
+        }
+    }
+    /// Close once Settings has its window and nothing is being dragged.
+    fn leave(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if !self.held && self.control.read(cx).place == Place::Window {
+            window.remove_window();
+        }
+        cx.notify();
+    }
+    fn released(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.grip = None;
+        if std::mem::take(&mut self.held) {
+            self.leave(window, cx);
         }
     }
     fn back(&mut self, cx: &mut Context<Self>) {
@@ -254,6 +295,28 @@ impl Render for Grown {
             .size_full()
             .overflow_hidden()
             .track_focus(&self.focus)
+            .on_mouse_move(cx.listener(|v, event: &MouseMoveEvent, window, cx| {
+                if event.pressed_button != Some(MouseButton::Left) {
+                    v.released(window, cx);
+                }
+                let moved = v
+                    .grip
+                    .is_some_and(|at| (event.position - at).magnitude() > 6.);
+                if moved && !v.shrinking {
+                    v.grip = None;
+                    v.held = true;
+                    let panel = window.window_handle().downcast();
+                    to_window(v.control.clone(), panel, true, cx);
+                }
+            }))
+            .on_mouse_up(
+                MouseButton::Left,
+                cx.listener(|v, _, window, cx| v.released(window, cx)),
+            )
+            .on_mouse_up_out(
+                MouseButton::Left,
+                cx.listener(|v, _, window, cx| v.released(window, cx)),
+            )
             .on_key_down(cx.listener(|v, event: &gpui::KeyDownEvent, window, cx| {
                 if event.keystroke.key == "escape" && !window.default_prevented() {
                     window.prevent_default();
@@ -261,27 +324,29 @@ impl Render for Grown {
                     v.back(cx);
                 }
             }))
-            .child(
-                edge(div().absolute())
-                    .left(px(left))
-                    .w(px(width))
-                    .h(px(height))
-                    .rounded(px(16.))
-                    .overflow_hidden()
-                    .border_1()
-                    .border_color(color(Role::Border).opacity(0.75))
-                    .bg(canvas_bg())
-                    .opacity(if covered { 1. } else { extent / 0.2 })
-                    .child(
-                        // The pages keep still while more of them appears.
-                        edge(div().absolute())
-                            .left(px(-left))
-                            .w(px(request.width))
-                            .h(px(request.height))
-                            .opacity(extent)
-                            .child(self.control.clone()),
-                    ),
-            )
+            .when(self.control.read(cx).place != Place::Window, |d| {
+                d.child(
+                    edge(div().absolute())
+                        .left(px(left))
+                        .w(px(width))
+                        .h(px(height))
+                        .rounded(px(16.))
+                        .overflow_hidden()
+                        .border_1()
+                        .border_color(color(Role::Border).opacity(0.75))
+                        .bg(canvas_bg())
+                        .opacity(if covered { 1. } else { extent / 0.2 })
+                        .child(
+                            // The pages keep still while more of them appears.
+                            edge(div().absolute())
+                                .left(px(-left))
+                                .w(px(request.width))
+                                .h(px(request.height))
+                                .opacity(extent)
+                                .child(self.control.clone()),
+                        ),
+                )
+            })
     }
 }
 

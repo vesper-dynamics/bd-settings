@@ -7,12 +7,15 @@ use bd_gui::{
     drag_spacer, header_window_buttons, icon_button, icon_view, keyboard_group, note, resize_grips,
     row, titlebar_shell,
 };
-use gpui::{Context, Div, Window, div, prelude::*, px};
+use gpui::{Context, Div, MouseButton, MouseDownEvent, Window, div, prelude::*, px};
 
 impl ControlCenter {
     fn chrome(&self, w: &Window, cx: &mut Context<Self>) -> Div {
         let panel = self.place == Place::Panel;
         let client = !panel && matches!(w.window_decorations(), gpui::Decorations::Client { .. });
+        let grip = cx.listener(|_, e: &MouseDownEvent, _, cx| cx.emit(Ask::Grip(e.position)));
+        let grip = std::rc::Rc::new(grip);
+        let title_grip = grip.clone();
         titlebar_shell()
             .when(panel, |d| {
                 d.rounded_t(px(15.)).child(
@@ -27,6 +30,9 @@ impl ControlCenter {
                     .px_2()
                     .child(icon_view(Icon::Settings, 18., Role::Accent))
                     .child("Settings")
+                    .when(panel, |d| {
+                        d.on_mouse_down(MouseButton::Left, move |e, w, cx| title_grip(e, w, cx))
+                    })
                     .when(client, |d| {
                         d.on_mouse_down(gpui::MouseButton::Left, |e, w, _| {
                             if e.click_count == 2 {
@@ -64,7 +70,15 @@ impl ControlCenter {
                     })),
                 )
             })
-            .child(drag_spacer(client))
+            .child(drag_spacer(client).when(panel, |d| {
+                d.on_mouse_down(MouseButton::Left, move |e, w, cx| grip(e, w, cx))
+            }))
+            .when(panel, |d| {
+                d.child(
+                    icon_button("detach", Icon::Expand, "Open as a window", false)
+                        .on_click(cx.listener(|_, _, _, cx| cx.emit(Ask::Window))),
+                )
+            })
             .when(!panel, |d| {
                 d.child(header_window_buttons(w, |_, w, _| w.remove_window()))
             })
