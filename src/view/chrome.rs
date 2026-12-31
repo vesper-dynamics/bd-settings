@@ -1,4 +1,7 @@
-use super::{ControlCenter, Page};
+use super::{
+    ControlCenter, Page,
+    panel::{Ask, Place},
+};
 use bd_gui::{
     ActionAvailability, ButtonVariant, Icon, Role, action_button, canvas_bg, col, color, divider_h,
     drag_spacer, header_window_buttons, icon_button, icon_view, keyboard_group, note, resize_grips,
@@ -8,8 +11,15 @@ use gpui::{Context, Div, Window, div, prelude::*, px};
 
 impl ControlCenter {
     fn chrome(&self, w: &Window, cx: &mut Context<Self>) -> Div {
-        let client = matches!(w.window_decorations(), gpui::Decorations::Client { .. });
+        let panel = self.place == Place::Panel;
+        let client = !panel && matches!(w.window_decorations(), gpui::Decorations::Client { .. });
         titlebar_shell()
+            .when(panel, |d| {
+                d.rounded_t(px(15.)).child(
+                    icon_button("back", Icon::Back, "Back to quick settings", false)
+                        .on_click(cx.listener(|_, _, _, cx| cx.emit(Ask::Back))),
+                )
+            })
             .child(
                 row()
                     .gap_2()
@@ -55,7 +65,9 @@ impl ControlCenter {
                 )
             })
             .child(drag_spacer(client))
-            .child(header_window_buttons(w, |_, w, _| w.remove_window()))
+            .when(!panel, |d| {
+                d.child(header_window_buttons(w, |_, w, _| w.remove_window()))
+            })
     }
     fn dialog(&self, cx: &mut Context<Self>) -> Div {
         if let Some(plan) = &self.pending_wallpaper {
@@ -81,9 +93,9 @@ impl gpui::Render for ControlCenter {
             return div()
                 .relative()
                 .size_full()
-                .bg(canvas_bg())
+                .when(self.place != Place::Panel, |d| d.bg(canvas_bg()))
                 .child(self.dialog(cx))
-                .children(resize_grips(w))
+                .when(self.place != Place::Panel, |d| d.children(resize_grips(w)))
                 .into_any_element();
         }
         let mut sidebar = col()
@@ -146,7 +158,7 @@ impl gpui::Render for ControlCenter {
             .size_full()
             .flex()
             .flex_col()
-            .bg(canvas_bg())
+            .when(self.place != Place::Panel, |d| d.bg(canvas_bg()))
             .text_size(bd_gui::TypeScale::base())
             .text_color(color(Role::Body))
             .child(self.chrome(w, cx))
@@ -206,7 +218,7 @@ impl gpui::Render for ControlCenter {
                     )
                 },
             )
-            .children(resize_grips(w))
+            .when(self.place != Place::Panel, |d| d.children(resize_grips(w)))
             .into_any_element()
     }
 }

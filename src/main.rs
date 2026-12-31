@@ -1,4 +1,5 @@
 mod view;
+use bd_desktop::settings_panel::PanelRequest;
 use gpui::{App, AppContext};
 use view::{ControlCenter, Page};
 
@@ -8,11 +9,12 @@ fn main() {
     let mut headless = false;
     let mut page = Page::Appearance;
     let mut bundle_flow = false;
+    let mut panel = None;
     while let Some(arg) = args.next() {
         match arg.as_str() {
             "--help" | "-h" => {
                 println!(
-                    "bd-settings [--page PAGE | --fixture PAGE | --headless-check PAGE]\nNative Baby Dragon Control Center. Read-only until reviewed Apply."
+                    "bd-settings [--page PAGE | --fixture PAGE | --headless-check PAGE] [--panel REQUEST]\nNative Baby Dragon Control Center. Read-only until reviewed Apply."
                 );
                 return;
             }
@@ -35,6 +37,14 @@ fn main() {
                 };
                 page = p;
             }
+            // Used by the shell: grow out of its quick settings.
+            "--panel" => {
+                panel = args.next().as_deref().and_then(PanelRequest::parse);
+                if panel.is_none() {
+                    eprintln!("Invalid panel request");
+                    std::process::exit(2);
+                }
+            }
             _ => {
                 eprintln!("Unknown option");
                 std::process::exit(2);
@@ -49,23 +59,17 @@ fn main() {
     let passed = std::rc::Rc::new(std::cell::Cell::new(false));
     let done = passed.clone();
     application.run(move |cx: &mut App| {
-        cx.on_window_closed(|cx, _| cx.quit()).detach();
         bd_gui::start_theme_sync(
             cx,
             bd_gui::DesktopTheme::Dark,
             fixture.then_some(bd_gui::DesktopTheme::Dark),
         );
-        let Ok(spec) = bd_gui::AppWindowSpec::standard("org.babydragon.settings") else {
-            cx.quit();
-            return;
-        };
-        let mut options = spec.options(cx, None);
-        #[cfg(target_os = "linux")]
-        {
-            options.window_background = gpui::WindowBackgroundAppearance::Transparent;
+        if let Some(request) = panel {
+            let pages = cx.new(|cx| ControlCenter::new(page, fixture, cx));
+            return view::panel::open(pages, request, cx);
         }
-        let opening = cx.open_window(options, move |w, cx| {
-            w.set_window_title("Settings");
+        cx.on_window_closed(|cx, _| cx.quit()).detach();
+        let opening = view::open_window(cx, move |cx| {
             cx.new(|cx| ControlCenter::new(page, fixture, cx))
         });
         cx.spawn(async move |cx| match opening.await {

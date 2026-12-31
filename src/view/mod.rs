@@ -4,6 +4,7 @@ pub(super) mod bundle_page;
 mod chrome;
 mod display_page;
 mod input_page;
+pub(super) mod panel;
 mod shortcut_page;
 mod system_pages;
 mod wallpaper_page;
@@ -15,7 +16,10 @@ use bd_settings::{
     network,
 };
 use bd_settings::{shortcuts, wallpaper};
-use gpui::{AppContext, Context, Div, Entity, ParentElement, SharedString, Styled, Window};
+use gpui::{
+    App, AppContext, Context, Div, Entity, ParentElement, SharedString, Styled, Window,
+    WindowHandle,
+};
 use std::collections::BTreeMap;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -96,6 +100,7 @@ fn section(icon: Icon, title: impl Into<SharedString>) -> Div {
 }
 pub struct ControlCenter {
     pub page: Page,
+    pub place: panel::Place,
     pub taskbar: Entity<bd_desktop::views::LayoutView>,
     pub bundles: bundle_page::BundlePanel,
     pub fixture: bool,
@@ -125,7 +130,41 @@ pub struct ControlCenter {
     pub pending_wallpaper: Option<wallpaper::Review>,
     pub modal: ModalScope,
 }
+/// The ordinary Settings window around these pages.
+pub fn open_window(
+    cx: &mut App,
+    pages: impl FnOnce(&mut App) -> Entity<ControlCenter> + 'static,
+) -> gpui::Task<gpui::Result<WindowHandle<ControlCenter>>> {
+    let mut options = bd_gui::AppWindowSpec::standard("org.babydragon.settings")
+        .expect("valid Settings window")
+        .options(cx, None);
+    #[cfg(target_os = "linux")]
+    {
+        options.window_background = gpui::WindowBackgroundAppearance::Transparent;
+    }
+    cx.open_window(options, move |w, cx| {
+        w.set_window_title("Settings");
+        pages(cx)
+    })
+}
 impl ControlCenter {
+    /// Changes the person made here that closing would lose.
+    pub fn unsaved(&self, cx: &App) -> bool {
+        let changed = |draft_differs: bool, applied: bool| draft_differs && !applied;
+        self.modal.is_open()
+            || self.taskbar.read(cx).unsaved()
+            || self.wallpaper.staged()
+            || self.shortcuts_edited(cx)
+            || self.input.edited(cx)
+            || changed(
+                self.theme_draft != self.theme_before,
+                self.theme_draft == bd_gui::active_theme(),
+            )
+            || changed(
+                self.scale_draft != self.scale_before,
+                self.scale_draft == bd_gui::active_font_scale(),
+            )
+    }
     pub fn new(page: Page, fixture: bool, cx: &mut Context<Self>) -> Self {
         let refresh =
             cx.new(|cx| TextField::new("Refresh rate", "Hz", "60", 16, cx).expect("valid field"));
@@ -138,6 +177,7 @@ impl ControlCenter {
         .detach();
         let mut view = Self {
             page,
+            place: panel::Place::Window,
             taskbar: cx.new(|cx| bd_desktop::views::LayoutView::new(fixture, cx)),
             bundles: bundle_page::BundlePanel::new(fixture, cx),
             fixture,
@@ -207,6 +247,9 @@ impl ControlCenter {
         }
         self.wifi_busy = true;
         cx.spawn(async move |weak, cx| {
+            if target.protected() {
+                panel::uncover(&weak, cx).await;
+            }
             let (result, list) = cx
                 .background_executor()
                 .spawn(async move { (network::join(&target), network::list(false)) })

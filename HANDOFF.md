@@ -95,3 +95,12 @@ Volume is the shared slider; `wanted_volume` keeps only the newest value while
 one change is applied. Wi-Fi and Bluetooth switches still open a review.
 `scripts/sound-smoke` drags the real slider against a fake wpctl.
 Next, once approved: grow quick settings into these pages, then detach.
+
+## 2026-12-31 · Growing panel
+
+`--panel REQUEST` (from the shell only) shows the same pages in a layer surface
+growing out of quick settings: `src/view/panel.rs`. `ControlCenter::place` says
+where the pages are. Unsaved changes warn on Back and move to a window on an
+outside click; a new page draft must be added to `ControlCenter::unsaved`.
+File pickers and Wi-Fi password prompts first call `panel::uncover`, because
+the panel would cover them. That path has no graphical test yet.

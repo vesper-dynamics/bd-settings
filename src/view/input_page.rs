@@ -5,7 +5,7 @@ use bd_gui::{
     toggle_row,
 };
 use bd_settings::input_profile::{Acceleration, Export, Profile};
-use gpui::{AppContext, Context, Div, Entity, Window, div, prelude::*, px};
+use gpui::{App, AppContext, Context, Div, Entity, Window, div, prelude::*, px};
 use std::path::PathBuf;
 
 pub struct InputPanel {
@@ -39,6 +39,15 @@ impl InputPanel {
             mouse: false,
             adaptive: true,
         }
+    }
+    pub fn edited(&self, cx: &App) -> bool {
+        self.mouse
+            || !self.adaptive
+            || self
+                .fields
+                .iter()
+                .zip(FIELDS)
+                .any(|(field, (_, _, value, _))| field.read(cx).text() != value)
     }
     fn draft(&self, cx: &Context<ControlCenter>) -> Result<Profile, String> {
         let val = |i: usize| self.fields[i].read(cx).text();

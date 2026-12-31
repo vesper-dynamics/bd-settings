@@ -91,13 +91,16 @@ impl ControlCenter {
             return;
         }
         self.bundles.busy = true;
-        let picker = cx.prompt_for_paths(PathPromptOptions {
-            files: true,
-            directories: false,
-            multiple: false,
-            prompt: Some("Select an appearance.json bundle manifest".into()),
-        });
         cx.spawn(async move |weak, cx| {
+            super::panel::uncover(&weak, cx).await;
+            let picker = cx.update(|cx| {
+                cx.prompt_for_paths(PathPromptOptions {
+                    files: true,
+                    directories: false,
+                    multiple: false,
+                    prompt: Some("Select an appearance.json bundle manifest".into()),
+                })
+            });
             let result = picker.await;
             let _ = weak.update(cx, |v, cx| {
                 v.bundles.busy = false;

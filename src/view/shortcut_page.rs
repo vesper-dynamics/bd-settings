@@ -4,7 +4,7 @@ use bd_gui::{
     ActionAvailability, ButtonVariant, Icon, Role, TextField, action_button, col, color, note, row,
 };
 use bd_settings::shortcuts::{self, Config, Loaded, Plan};
-use gpui::{AppContext, Context, Div, Window, div, prelude::*, px};
+use gpui::{App, AppContext, Context, Div, Window, div, prelude::*, px};
 
 impl ControlCenter {
     pub fn accept_shortcuts(&mut self, state: Result<Loaded, String>, cx: &mut Context<Self>) {
@@ -28,6 +28,14 @@ impl ControlCenter {
         }
         self.shortcut_state = state;
         cx.notify();
+    }
+    pub(super) fn shortcuts_edited(&self, cx: &App) -> bool {
+        self.shortcut_state.as_ref().is_ok_and(|loaded| {
+            self.shortcut_fields.iter().any(|(action, field)| {
+                let saved = loaded.current.bindings.get(action);
+                field.read(cx).text().trim() != saved.map_or("", String::as_str)
+            })
+        })
     }
     fn draft(&self, cx: &Context<Self>) -> Result<Config, String> {
         let loaded = self.shortcut_state.as_ref().map_err(Clone::clone)?;

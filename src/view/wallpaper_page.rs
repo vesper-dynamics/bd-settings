@@ -64,6 +64,9 @@ impl WallpaperPanel {
             },
         }
     }
+    pub fn staged(&self) -> bool {
+        self.draft.is_some()
+    }
     pub fn path_edited(&mut self, text: &str) {
         if self.text_snapshot != text {
             self.text_snapshot = text.into();
@@ -186,13 +189,16 @@ impl ControlCenter {
             return;
         }
         self.wallpaper.picking = true;
-        let picker = cx.prompt_for_paths(PathPromptOptions {
-            files: true,
-            directories: false,
-            multiple: false,
-            prompt: Some("Select a Baby Dragon wallpaper".into()),
-        });
         cx.spawn(async move |weak, cx| {
+            super::panel::uncover(&weak, cx).await;
+            let picker = cx.update(|cx| {
+                cx.prompt_for_paths(PathPromptOptions {
+                    files: true,
+                    directories: false,
+                    multiple: false,
+                    prompt: Some("Select a Baby Dragon wallpaper".into()),
+                })
+            });
             let result = picker.await;
             let _ = weak.update(cx, |v, cx| {
                 v.wallpaper.picking = false;
