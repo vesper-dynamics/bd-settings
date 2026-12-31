@@ -1,11 +1,16 @@
 # Working on bd-settings
 
-Read architecture and HANDOFF first. Keep the five GPUI views independent from
-OS adapters, state validation and display argv construction. Use the existing
-bd-gui controls and bd-theme shared settings broker. Never add implicit
-mutation; service operations require review and explicit Apply. Revalidate
-identity and observed state after review. Do not start services, elevate,
-install packages, open a physical seat, or touch actual user settings in tests.
-Only use synthetic fixtures and fresh private Wayland/mount/net namespaces
-for smoke checks. Run scripts/check and record exactly verified scope. Commit
-as system with Agent and Requested-by trailers.
+Change desktop settings, as a window or as a panel grown from quick settings.
+
+Follow the [shared rules](../baby-dragon/AGENTS.md). [HANDOFF.md](HANDOFF.md) says what is true now.
+
+**Start in** [src/view/mod.rs](src/view/mod.rs) and [src/view/panel.rs](src/view/panel.rs); [ownership](docs/architecture.md).
+
+**Rules here**
+
+- Keep the nine pages independent from OS adapters, state validation and display argv.
+- Use bd-gui controls and the bd-theme settings broker.
+- Never add implicit mutation. Service operations need review and explicit Apply; sound is the one
+  exception and acts directly. Revalidate identity and observed state after review.
+- Add every new page draft to `ControlCenter::unsaved`.
+- Tests never start services, elevate, install packages, open a physical seat or touch real settings.
