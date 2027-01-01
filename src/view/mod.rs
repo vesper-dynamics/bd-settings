@@ -2,6 +2,7 @@
 mod appearance;
 pub(super) mod bundle_page;
 mod chrome;
+mod default_apps_page;
 mod display_page;
 mod input_page;
 pub(super) mod panel;
@@ -26,6 +27,7 @@ use std::collections::BTreeMap;
 pub enum Page {
     Appearance,
     Taskbar,
+    DefaultApps,
     Bundles,
     Wallpaper,
     Display,
@@ -35,9 +37,10 @@ pub enum Page {
     Shortcuts,
 }
 impl Page {
-    pub const ALL: [Self; 9] = [
+    pub const ALL: [Self; 10] = [
         Self::Appearance,
         Self::Taskbar,
+        Self::DefaultApps,
         Self::Bundles,
         Self::Wallpaper,
         Self::Display,
@@ -55,6 +58,7 @@ impl Page {
         match self {
             Self::Appearance => "Appearance",
             Self::Taskbar => "Taskbar",
+            Self::DefaultApps => "Default apps",
             Self::Bundles => "Bundles",
             Self::Wallpaper => "Wallpaper",
             Self::Display => "Display",
@@ -68,6 +72,7 @@ impl Page {
         match self {
             Self::Appearance => Icon::Contrast,
             Self::Taskbar => Icon::PanelBottom,
+            Self::DefaultApps => Icon::Apps,
             Self::Bundles => Icon::Download,
             Self::Wallpaper => Icon::Image,
             Self::Display => Icon::Monitor,
@@ -81,6 +86,7 @@ impl Page {
         match self {
             Self::Appearance => "Colors and text size",
             Self::Taskbar => "Apps, workspaces & placement",
+            Self::DefaultApps => "What opens links, files and folders",
             Self::Bundles => "Import & export appearance",
             Self::Wallpaper => "Desktop background",
             Self::Display => "Display preferences for session startup",
@@ -119,6 +125,7 @@ pub struct ControlCenter {
     pub wanted_volume: Option<(Sink, u8)>,
     pub sample: Snapshot,
     pub pending: Option<Intent>,
+    pub defaults: default_apps_page::DefaultApps,
     pub networks: Result<Vec<network::Network>, &'static str>,
     pub wifi_busy: bool,
     pub shortcut_state: Result<shortcuts::Loaded, String>,
@@ -201,6 +208,7 @@ impl ControlCenter {
             wanted_volume: None,
             sample: Snapshot::default(),
             pending: None,
+            defaults: Default::default(),
             networks: if fixture {
                 Ok(network::fixture())
             } else {
@@ -216,6 +224,9 @@ impl ControlCenter {
             pending_wallpaper: None,
             modal: ModalScope::new(cx),
         };
+        if page == Page::DefaultApps {
+            view.refresh_defaults(cx);
+        }
         if fixture {
             view.displays = display::fixture();
             view.accept(bd_settings::model::fixture(), cx);

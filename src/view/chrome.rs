@@ -66,6 +66,9 @@ impl ControlCenter {
                             if v.page == Page::Connectivity {
                                 v.refresh_wifi(false, cx);
                             }
+                            if v.page == Page::DefaultApps {
+                                v.refresh_defaults(cx);
+                            }
                         }
                     })),
                 )
@@ -147,12 +150,16 @@ impl gpui::Render for ControlCenter {
                         if p == Page::Connectivity {
                             v.refresh_wifi(false, cx);
                         }
+                        if p == Page::DefaultApps {
+                            v.refresh_defaults(cx);
+                        }
                         cx.notify();
                     })),
             );
         }
         let body = match self.page {
             Page::Taskbar => col().size_full().child(self.taskbar.clone()),
+            Page::DefaultApps => self.default_apps_page(cx),
             Page::Bundles => self.bundle_page(cx),
             Page::Appearance => self.appearance(f32::from(w.viewport_size().width), cx),
             Page::Wallpaper => self.wallpaper_page(cx),

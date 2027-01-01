@@ -1,0 +1,86 @@
+#!/usr/bin/env python3
+"""Choosing apps in Settings changes what links, files and Super+Enter really open."""
+from pathlib import Path
+import subprocess
+import sys
+import time
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "bd-testkit"))
+from bd_testkit import run, wait
+
+# Rows of the page, from the window's top left corner, while none is open.
+NAME, FIRST, STEP, OPTION = 400, 188, 47, 31
+WEB, TERMINAL = 0, 1
+
+
+def test(kit):
+    opened = kit.files / "opened"
+
+    def app(name, types="", **fields):
+        script = kit.command(name, f'#!/bin/sh\necho "{name} $*" >> {opened}\n')
+        kit.app_entry(name, f"{script} %U" if types else script, MimeType=types, **fields)
+
+    web = "text/html;x-scheme-handler/http;x-scheme-handler/https;"
+    app("Aweb", web)
+    app("Added")
+    app("Bweb", web)
+    app("Bees", "x-scheme-handler/magnet;application/x-bittorrent;")
+    app("Hidden", "x-scheme-handler/magnet;", Terminal="true")
+    terminal = {"Categories": "System;TerminalEmulator;"}
+    app("Aterm", **terminal)
+    app("Bterm", **terminal, **{"X-TerminalArgExec": "-x"})
+    defaults = kit.write(kit.config / "mimeapps.list",
+                         "[Added Associations]\nvideo/mp4=vlc.desktop;\nx-scheme-handler/https=Added.desktop;\n\n[Default Applications]\n"
+                         "x-scheme-handler/https=Aweb.desktop\nimage/png=Aweb.desktop\n")
+    terminals = kit.write(kit.config / "xdg-terminals.list", "# mine\nAterm.desktop\n")
+    shell = str(kit.programs["bd-desktop"])
+    desktop = kit.desktop(options=["--terminal-program", shell, "--terminal-arg", "--run-terminal"])
+
+    def opens(act, line):
+        opened.unlink(missing_ok=True)
+        act()
+        wait(lambda: opened.read_text() == line + "\n", f"{line!r}")
+
+    link = lambda url: lambda: subprocess.run(["xdg-open", url], check=True, timeout=20)
+    opens(link("https://example.test/a"), "Aweb https://example.test/a")
+    opens(lambda: desktop.key("super+enter"), "Aterm ")
+
+    desktop.app("bd-settings", "--page", "default apps")
+    window, = desktop.windows(1)
+    time.sleep(1.5)
+
+    def choose(row, option):
+        """Open a row and pick one of its apps, counted from one."""
+        window.click(NAME, FIRST + row * STEP)
+        time.sleep(0.4)
+        desktop.shot(f"row-{row}")
+        window.click(NAME, FIRST + row * STEP + 12 + option * OPTION)
+
+    # One linked by hand is offered too; it sorts first.
+    choose(WEB, 1)
+    wait(lambda: "x-scheme-handler/https=Added.desktop\n" in defaults.read_text(), "the app linked by hand")
+    time.sleep(1)
+    choose(WEB, 3)
+    wait(lambda: "x-scheme-handler/https=Bweb.desktop" in defaults.read_text(), "the saved browser")
+    time.sleep(1)
+    opens(link("https://example.test/b"), "Bweb https://example.test/b")
+    text = defaults.read_text()
+    assert "x-scheme-handler/http=Bweb.desktop" in text and "text/html=Bweb.desktop" in text
+    assert "video/mp4=vlc.desktop;" in text and "image/png=Aweb.desktop" in text, "other choices must stay"
+
+    choose(TERMINAL, 2)
+    wait(lambda: terminals.read_text() == "Bterm.desktop\n# mine\nAterm.desktop\n", "the saved terminal")
+    opens(lambda: desktop.key("super+enter"), "Bterm ")
+    # An app that needs a terminal gets the chosen one, with that terminal's own flag.
+    opens(lambda: subprocess.run([shell, "--run-terminal", "top", "-d", "5"], check=True), "Bterm -x top -d 5")
+    time.sleep(0.5)
+    desktop.shot("done")
+
+    # A torrent needs no choice while only one app can open it.
+    opens(link("magnet:?xt=urn:btih:abc"), "Bees magnet:?xt=urn:btih:abc")
+    # A chosen terminal that is gone falls back instead of failing.
+    (kit.data / "applications/Bterm.desktop").unlink()
+    opens(lambda: desktop.key("super+enter"), "Aterm ")
+
+
+run(test, {"bd-settings": ["bd-settings"], "bd-desktop": ["bd-desktop"]})

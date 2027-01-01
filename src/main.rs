@@ -31,7 +31,7 @@ fn main() {
                 headless = arg == "--headless-check";
                 let Some(p) = args.next().as_deref().and_then(Page::parse) else {
                     eprintln!(
-                        "Choose appearance, taskbar, bundles, wallpaper, display, input, audio, connectivity or shortcuts"
+                        "Choose appearance, taskbar, 'default apps', bundles, wallpaper, display, input, audio, connectivity or shortcuts"
                     );
                     std::process::exit(2);
                 };

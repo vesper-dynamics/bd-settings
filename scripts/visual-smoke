@@ -6,7 +6,7 @@ import sys
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "bd-testkit"))
 from bd_testkit import run
 
-PAGES = ("appearance", "taskbar", "bundles", "wallpaper", "display", "input", "audio", "connectivity", "shortcuts")
+PAGES = ("appearance", "taskbar", "default apps", "bundles", "wallpaper", "display", "input", "audio", "connectivity", "shortcuts")
 
 
 def test(kit):

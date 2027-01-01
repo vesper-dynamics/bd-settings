@@ -27,6 +27,9 @@
   Directory inode is pinned through publication and existing destinations
   are refused even on collision. Native mouse acceleration remains optional.
   No settings or running input device is changed by the export.
+- `default_apps`: what opens links, files and folders. `xdg-mime` reads and writes, the
+  result is read back, and only apps declaring a type are offered. The terminal list
+  belongs to `bd_desktop::default_terminal`. Plasma ignores that one.
 - `display`: reuse bd-fetch connected displays; validate connector/device and
   advertised resolution, parse explicitly typed refresh; construct literal
   native-session argv. No live modeset, fake config or display persistence.
