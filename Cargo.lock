@@ -566,8 +566,6 @@ dependencies = [
  "bd-search",
  "bd-theme",
  "futures-channel",
- "gpui",
- "gpui_platform",
  "image",
  "jiff",
  "libc",

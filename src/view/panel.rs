@@ -178,18 +178,15 @@ fn to_window(
         let _ = window.update(cx, |v, w, cx| {
             v.place = Place::Window;
             cx.notify();
-            w.on_next_frame(move |w, _| {
-                w.on_next_frame(move |w, cx| {
-                    if held {
-                        w.start_window_move();
-                    }
-                    if let Some(panel) = panel {
-                        let _ = panel.update(cx, |p, w, cx| p.leave(w, cx));
-                    }
-                    link::send(std::io::stdout(), link::WINDOW);
-                    cx.activate(true);
-                });
-                w.refresh();
+            bd_gui::runtime::after_painted(w, move |w, cx| {
+                if held {
+                    w.start_window_move();
+                }
+                if let Some(panel) = panel {
+                    let _ = panel.update(cx, |p, w, cx| p.leave(w, cx));
+                }
+                link::send(std::io::stdout(), link::WINDOW);
+                cx.activate(true);
             });
         });
     })

@@ -51,20 +51,23 @@ fn main() {
             }
         }
     }
-    let application = if headless {
-        bd_gui::headless_application()
-    } else {
-        bd_gui::application()
-    };
     let passed = std::rc::Rc::new(std::cell::Cell::new(false));
     let done = passed.clone();
-    application.run(move |cx: &mut App| {
-        bd_gui::start_theme_sync_with_preview(cx, fixture.then_some(bd_gui::DesktopTheme::Dark));
+    let mut app = bd_gui::runtime::RuntimeApp::new()
+        .headless(headless)
+        .shutdown(if panel.is_some() {
+            bd_gui::runtime::ShutdownPolicy::Explicit
+        } else {
+            bd_gui::runtime::ShutdownPolicy::SingleWindow
+        });
+    if fixture {
+        app = app.theme_preview(bd_gui::DesktopTheme::Dark);
+    }
+    app.run(move |cx: &mut App| {
         if let Some(request) = panel {
             let pages = cx.new(|cx| ControlCenter::new(page, fixture, cx));
             return view::panel::open(pages, request, cx);
         }
-        cx.on_window_closed(|cx, _| cx.quit()).detach();
         let opening = view::open_window(cx, None, move |cx| {
             cx.new(|cx| ControlCenter::new(page, fixture, cx))
         });

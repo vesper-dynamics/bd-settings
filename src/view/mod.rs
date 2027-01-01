@@ -148,11 +148,11 @@ pub fn open_window(
 ) -> Task<UiResult<WindowHandle<ControlCenter>>> {
     let mut options = bd_gui::AppWindowSpec::standard("org.babydragon.settings")
         .expect("valid Settings window")
+        .transparent(true)
         .options(cx, None);
     if let (Some(size), Some(WindowBounds::Windowed(bounds))) = (size, &mut options.window_bounds) {
         bounds.size = size;
     }
-    bd_gui::apply_transparent_background(&mut options);
     cx.open_window(options, move |w, cx| {
         w.set_window_title("Settings");
         pages(cx)
