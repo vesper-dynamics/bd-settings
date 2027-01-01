@@ -167,7 +167,7 @@ impl ControlCenter {
                     .child(action_button("shortcut-review","Review bindings",ButtonVariant::Primary,
                         if self.busy{ActionAvailability::Busy}else if changed{ActionAvailability::Ready}else{ActionAvailability::Disabled},
                         cx.listener(|v,_,w,cx|v.review_shortcuts(w,cx)))))
-                .child(note("Use Super or Alt with A–Z, Space, Enter, Tab or arrow key names. Exact capitalization. Duplicate bindings are rejected. Refresh discards the unsaved draft.")))
+                .child(note("Use Super, Alt or Ctrl+Alt with A–Z, Space, Enter, Tab or arrow key names. Exact capitalization. Duplicate bindings are rejected. Refresh discards the unsaved draft.")))
             .child(section(Icon::Lock, "Fixed shortcuts")
                 .child(row().flex_wrap().children(loaded.schema.reserved.iter().map(|r|bd_gui::kbd(r.clone()))))
                 .child(note("Workspace switching, overview, tiling, media and recovery/VT keys cannot be edited here.")))

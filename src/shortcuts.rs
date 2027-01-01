@@ -63,11 +63,12 @@ impl Schema {
         {
             return false;
         }
-        self.modifiers.len() == 2
+        // An older installed compositor has no Ctrl+Alt.
+        (2..=3).contains(&self.modifiers.len())
             && self
                 .modifiers
                 .iter()
-                .all(|m| matches!(m.as_str(), "Super" | "Alt"))
+                .all(|m| matches!(m.as_str(), "Super" | "Alt" | "Ctrl+Alt"))
             && self.keys.len() <= 40
             && self.keys.iter().all(|key| allowed_key(key))
             && self.reserved.len() <= 16
@@ -89,7 +90,7 @@ impl Schema {
                 .get(action)
                 .ok_or("Missing declared shortcut")?;
             let (modifier, key) = chord
-                .split_once('+')
+                .rsplit_once('+')
                 .ok_or_else(|| format!("{}: enter Modifier+Key.", label(action)))?;
             if !self.modifiers.iter().any(|m| m == modifier)
                 || !self.keys.iter().any(|k| k == key)
@@ -118,7 +119,7 @@ pub fn fixture() -> Schema {
     let values = [
         "Super+Q",
         "Super+Space",
-        "Super+Enter",
+        "Ctrl+Alt+T",
         "Super+F",
         "Alt+Tab",
         "Super+Left",
@@ -137,7 +138,7 @@ pub fn fixture() -> Schema {
                 .collect(),
         },
         actions: ACTIONS.into_iter().map(str::to_owned).collect(),
-        modifiers: vec!["Super".into(), "Alt".into()],
+        modifiers: vec!["Super".into(), "Alt".into(), "Ctrl+Alt".into()],
         keys: ('A'..='Z')
             .map(|c| c.to_string())
             .chain(
@@ -327,6 +328,11 @@ pub(crate) fn compositor() -> Option<PathBuf> {
         return (path.is_absolute() && path.is_file()).then_some(path);
     }
     let exe = std::env::current_exe().ok()?;
+    // Installed or live, the two belong together.
+    let beside = exe.with_file_name("bd-compositor");
+    if beside.is_file() {
+        return Some(beside);
+    }
     if let Some(dir) = exe.parent().and_then(Path::parent).and_then(Path::parent)
         && dir.file_name().is_some_and(|n| n == "bd-settings")
         && let Some(suite) = dir.parent()
@@ -392,6 +398,10 @@ mod tests {
         let mut c = s.defaults.clone();
         c.bindings.insert("close".into(), "Super+Space".into());
         assert!(s.validate(&c).is_err());
+        c.bindings.insert("close".into(), "Ctrl+Q".into());
+        assert!(s.validate(&c).is_err());
+        c.bindings.insert("close".into(), "Ctrl+Alt+Q".into());
+        assert!(s.validate(&c).is_ok());
         c.bindings.insert("close".into(), "Super+1".into());
         assert!(s.validate(&c).is_err());
         c.bindings.insert("close".into(), "Alt+Q".into());

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Choosing apps in Settings changes what links, files and Super+Enter really open."""
+"""Choosing apps in Settings changes what links, files and Ctrl+Alt+T really open."""
 from pathlib import Path
 import subprocess
 import sys
@@ -43,7 +43,7 @@ def test(kit):
 
     link = lambda url: lambda: subprocess.run(["xdg-open", url], check=True, timeout=20)
     opens(link("https://example.test/a"), "Aweb https://example.test/a")
-    opens(lambda: desktop.key("super+enter"), "Aterm ")
+    opens(lambda: desktop.key("ctrl+alt+t"), "Aterm ")
 
     desktop.app("bd-settings", "--page", "default apps")
     window, = desktop.windows(1)
@@ -70,7 +70,7 @@ def test(kit):
 
     choose(TERMINAL, 2)
     wait(lambda: terminals.read_text() == "Bterm.desktop\n# mine\nAterm.desktop\n", "the saved terminal")
-    opens(lambda: desktop.key("super+enter"), "Bterm ")
+    opens(lambda: desktop.key("ctrl+alt+t"), "Bterm ")
     # An app that needs a terminal gets the chosen one, with that terminal's own flag.
     opens(lambda: subprocess.run([shell, "--run-terminal", "top", "-d", "5"], check=True), "Bterm -x top -d 5")
     time.sleep(0.5)
@@ -80,7 +80,7 @@ def test(kit):
     opens(link("magnet:?xt=urn:btih:abc"), "Bees magnet:?xt=urn:btih:abc")
     # A chosen terminal that is gone falls back instead of failing.
     (kit.data / "applications/Bterm.desktop").unlink()
-    opens(lambda: desktop.key("super+enter"), "Aterm ")
+    opens(lambda: desktop.key("ctrl+alt+t"), "Aterm ")
 
 
 run(test, {"bd-settings": ["bd-settings"], "bd-desktop": ["bd-desktop"]})
