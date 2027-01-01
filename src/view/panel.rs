@@ -8,9 +8,12 @@ use bd_gui::{
     Role, canvas_bg, color,
     motion::{MORPH, MotionValue},
 };
-use gpui::{
-    App, AsyncApp, Context, Entity, EventEmitter, FocusHandle, MouseButton, MouseMoveEvent, Pixels,
-    Point, WeakEntity, Window, WindowHandle, div, prelude::*, px,
+use bd_gui::{
+    prelude::*,
+    ui::{
+        App, AsyncApp, Context, Div, Entity, EventEmitter, FocusHandle, KeyDownEvent, MouseButton,
+        MouseMoveEvent, Pixels, Point, QuitMode, WeakEntity, Window, WindowHandle, div, px,
+    },
 };
 use std::time::{Duration, Instant};
 
@@ -78,7 +81,7 @@ pub fn open(control: Entity<ControlCenter>, request: PanelRequest, cx: &mut App)
     });
     // A click elsewhere removes the surface. Unsaved work moves to a window,
     // so this process, not its last window, decides when to end.
-    cx.set_quit_mode(gpui::QuitMode::Explicit);
+    cx.set_quit_mode(QuitMode::Explicit);
     let kept = control.clone();
     cx.on_window_closed(move |cx, _| {
         if cx.windows().is_empty() && kept.read(cx).place != Place::Moving {
@@ -289,7 +292,7 @@ impl Render for Grown {
         };
         let (left, width, height) = visible(&request, extent);
         let bottom = request.bottom;
-        let edge = |d: gpui::Div| if bottom { d.bottom_0() } else { d.top_0() };
+        let edge = |d: Div| if bottom { d.bottom_0() } else { d.top_0() };
         div()
             .relative()
             .size_full()
@@ -317,7 +320,7 @@ impl Render for Grown {
                 MouseButton::Left,
                 cx.listener(|v, _, window, cx| v.released(window, cx)),
             )
-            .on_key_down(cx.listener(|v, event: &gpui::KeyDownEvent, window, cx| {
+            .on_key_down(cx.listener(|v, event: &KeyDownEvent, window, cx| {
                 if event.keystroke.key == "escape" && !window.default_prevented() {
                     window.prevent_default();
                     cx.stop_propagation();

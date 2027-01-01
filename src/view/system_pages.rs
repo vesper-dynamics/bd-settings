@@ -3,8 +3,11 @@ use bd_gui::{
     ActionAvailability, ButtonVariant, Icon, Role, action_button, col, icon_button, icon_view,
     list_row, note, row, slider, toggle_row,
 };
+use bd_gui::{
+    prelude::*,
+    ui::{Context, Div, div, px},
+};
 use bd_settings::model::Intent;
-use gpui::{Context, Div, div, prelude::*, px};
 
 impl ControlCenter {
     fn available(&self) -> ActionAvailability {

@@ -2,7 +2,10 @@ use super::{ControlCenter, section};
 use bd_gui::{
     ActionAvailability, ButtonVariant, Icon, action_button, col, list_row, note, row, toggle_row,
 };
-use gpui::{ClipboardItem, Context, Div, div, prelude::*, px};
+use bd_gui::{
+    prelude::*,
+    ui::{ClipboardItem, Context, Div, div, px},
+};
 
 impl ControlCenter {
     pub fn display_page(&self, cx: &mut Context<Self>) -> Div {

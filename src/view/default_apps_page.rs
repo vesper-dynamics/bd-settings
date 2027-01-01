@@ -1,8 +1,11 @@
 //! Which app opens what. Picking an app in the open list saves it at once.
 use super::{ControlCenter, section};
 use bd_gui::{Icon, Role, col, color, icon_view, list_row, note, row};
+use bd_gui::{
+    prelude::*,
+    ui::{Context, Div, div, px},
+};
 use bd_settings::default_apps::{self, App, Choice, Kind};
-use gpui::{Context, Div, div, prelude::*, px};
 
 #[derive(Default)]
 pub struct DefaultApps {

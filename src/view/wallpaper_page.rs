@@ -5,11 +5,15 @@ use bd_gui::{
     ActionAvailability, ButtonVariant, Icon, Role, TextField, action_button, col, color, note, row,
     section_label,
 };
+use bd_gui::{
+    prelude::*,
+    ui::{
+        AppContext, Context, Div, Entity, ObjectFit, PathPromptOptions, RenderImage, Window, div,
+        img, px,
+    },
+};
 use bd_settings::wallpaper::{self, Review};
 use bd_theme::settings::{ThemeStore, Wallpaper};
-use gpui::{
-    AppContext, Context, Div, Entity, PathPromptOptions, RenderImage, Window, div, prelude::*, px,
-};
 use std::{
     path::{Path, PathBuf},
     sync::Arc,
@@ -305,11 +309,7 @@ impl ControlCenter {
             .items_center()
             .justify_center()
             .when_some(s.preview.clone(), |d, image| {
-                d.child(
-                    gpui::img(image)
-                        .size_full()
-                        .object_fit(gpui::ObjectFit::Contain),
-                )
+                d.child(img(image).size_full().object_fit(ObjectFit::Contain))
             })
             .when(s.preview.is_none(), |d| {
                 d.child(div().text_color(color(Role::Muted)).child(

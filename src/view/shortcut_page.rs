@@ -3,8 +3,11 @@ use super::{ControlCenter, section};
 use bd_gui::{
     ActionAvailability, ButtonVariant, Icon, Role, TextField, action_button, col, color, note, row,
 };
+use bd_gui::{
+    prelude::*,
+    ui::{App, AppContext, Context, Div, Window, div, px},
+};
 use bd_settings::shortcuts::{self, Config, Loaded, Plan};
-use gpui::{App, AppContext, Context, Div, Window, div, prelude::*, px};
 
 impl ControlCenter {
     pub fn accept_shortcuts(&mut self, state: Result<Loaded, String>, cx: &mut Context<Self>) {

@@ -627,8 +627,6 @@ dependencies = [
  "bd-fetch",
  "bd-gui",
  "bd-theme",
- "gpui",
- "gpui_platform",
  "image",
  "serde",
  "serde_json",

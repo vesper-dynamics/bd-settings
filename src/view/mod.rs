@@ -11,16 +11,19 @@ mod system_pages;
 mod wallpaper_page;
 use bd_fetch::graphics::Display;
 use bd_gui::{DesktopTheme, FontScale, Icon, TextField, interaction::ModalScope};
+use bd_gui::{
+    prelude::*,
+    ui::{
+        App, AppContext, Context, Div, Entity, Pixels, Result as UiResult, SharedString, Size,
+        Task, Window, WindowBounds, WindowHandle,
+    },
+};
 use bd_settings::{
     backend, display,
     model::{Intent, Sink, Snapshot},
     network,
 };
 use bd_settings::{shortcuts, wallpaper};
-use gpui::{
-    App, AppContext, Context, Div, Entity, ParentElement, Pixels, SharedString, Size, Styled,
-    Window, WindowHandle,
-};
 use std::collections::BTreeMap;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -142,19 +145,14 @@ pub fn open_window(
     cx: &mut App,
     size: Option<Size<Pixels>>,
     pages: impl FnOnce(&mut App) -> Entity<ControlCenter> + 'static,
-) -> gpui::Task<gpui::Result<WindowHandle<ControlCenter>>> {
+) -> Task<UiResult<WindowHandle<ControlCenter>>> {
     let mut options = bd_gui::AppWindowSpec::standard("org.babydragon.settings")
         .expect("valid Settings window")
         .options(cx, None);
-    if let (Some(size), Some(gpui::WindowBounds::Windowed(bounds))) =
-        (size, &mut options.window_bounds)
-    {
+    if let (Some(size), Some(WindowBounds::Windowed(bounds))) = (size, &mut options.window_bounds) {
         bounds.size = size;
     }
-    #[cfg(target_os = "linux")]
-    {
-        options.window_background = gpui::WindowBackgroundAppearance::Transparent;
-    }
+    bd_gui::apply_transparent_background(&mut options);
     cx.open_window(options, move |w, cx| {
         w.set_window_title("Settings");
         pages(cx)

@@ -4,8 +4,11 @@ use bd_gui::{
     ActionAvailability, ButtonVariant, Icon, Role, TextField, action_button, col, color, note, row,
     toggle_row,
 };
+use bd_gui::{
+    prelude::*,
+    ui::{App, AppContext, Context, Div, Entity, Window, div, px},
+};
 use bd_settings::input_profile::{Acceleration, Export, Profile};
-use gpui::{App, AppContext, Context, Div, Entity, Window, div, prelude::*, px};
 use std::path::PathBuf;
 
 pub struct InputPanel {

@@ -1,6 +1,6 @@
 mod view;
 use bd_desktop::settings_panel::PanelRequest;
-use gpui::{App, AppContext};
+use bd_gui::ui::{App, AppContext};
 use view::{ControlCenter, Page};
 
 fn main() {
@@ -52,18 +52,14 @@ fn main() {
         }
     }
     let application = if headless {
-        gpui_platform::headless()
+        bd_gui::headless_application()
     } else {
         bd_gui::application()
     };
     let passed = std::rc::Rc::new(std::cell::Cell::new(false));
     let done = passed.clone();
     application.run(move |cx: &mut App| {
-        bd_gui::start_theme_sync(
-            cx,
-            bd_gui::DesktopTheme::Dark,
-            fixture.then_some(bd_gui::DesktopTheme::Dark),
-        );
+        bd_gui::start_theme_sync_with_preview(cx, fixture.then_some(bd_gui::DesktopTheme::Dark));
         if let Some(request) = panel {
             let pages = cx.new(|cx| ControlCenter::new(page, fixture, cx));
             return view::panel::open(pages, request, cx);

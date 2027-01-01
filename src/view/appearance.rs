@@ -3,7 +3,10 @@ use bd_gui::{
     ActionAvailability, ButtonVariant, DesktopTheme, FontScale, Icon, Role, action_button, col,
     color, note, row, slider, tile, tile_title,
 };
-use gpui::{Context, Div, div, prelude::*, px};
+use bd_gui::{
+    prelude::*,
+    ui::{A11yRole, Context, Div, div, px},
+};
 
 impl ControlCenter {
     pub fn appearance(&self, width: f32, cx: &mut Context<Self>) -> Div {
@@ -38,7 +41,7 @@ impl ControlCenter {
                         .hover(|d| d.border_color(color(Role::Accent).opacity(0.6)))
                         .p_3()
                         .tab_index(0)
-                        .role(gpui::Role::Button)
+                        .role(A11yRole::Button)
                         .aria_selected(selected)
                         .on_click(cx.listener(move |v, _, _, cx| {
                             v.theme_draft = theme;

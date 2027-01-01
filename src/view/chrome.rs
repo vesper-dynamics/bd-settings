@@ -7,12 +7,17 @@ use bd_gui::{
     drag_spacer, header_window_buttons, icon_button, icon_view, keyboard_group, note, resize_grips,
     row, titlebar_shell,
 };
-use gpui::{Context, Div, MouseButton, MouseDownEvent, Window, div, prelude::*, px};
+use bd_gui::{
+    prelude::*,
+    ui::{
+        A11yRole, Context, Decorations, Div, MouseButton, MouseDownEvent, Render, Window, div, px,
+    },
+};
 
 impl ControlCenter {
     fn chrome(&self, w: &Window, cx: &mut Context<Self>) -> Div {
         let panel = self.place == Place::Panel;
-        let client = !panel && matches!(w.window_decorations(), gpui::Decorations::Client { .. });
+        let client = !panel && matches!(w.window_decorations(), Decorations::Client { .. });
         let grip = cx.listener(|_, e: &MouseDownEvent, _, cx| cx.emit(Ask::Grip(e.position)));
         let grip = std::rc::Rc::new(grip);
         let title_grip = grip.clone();
@@ -34,16 +39,14 @@ impl ControlCenter {
                         d.on_mouse_down(MouseButton::Left, move |e, w, cx| title_grip(e, w, cx))
                     })
                     .when(client, |d| {
-                        d.on_mouse_down(gpui::MouseButton::Left, |e, w, _| {
+                        d.on_mouse_down(MouseButton::Left, |e, w, _| {
                             if e.click_count == 2 {
                                 w.zoom_window()
                             } else {
                                 w.start_window_move()
                             }
                         })
-                        .on_mouse_down(gpui::MouseButton::Right, |e, w, _| {
-                            w.show_window_menu(e.position)
-                        })
+                        .on_mouse_down(MouseButton::Right, |e, w, _| w.show_window_menu(e.position))
                     }),
             )
             .when(!self.fixture, |d| {
@@ -104,7 +107,7 @@ impl ControlCenter {
             cx.listener(|v,_,w,cx|v.cancel(w,cx)))
     }
 }
-impl gpui::Render for ControlCenter {
+impl Render for ControlCenter {
     fn render(&mut self, w: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         if self.modal.is_open() {
             return div()
@@ -127,7 +130,7 @@ impl gpui::Render for ControlCenter {
             sidebar = sidebar.child(
                 bd_gui::list_row(p.name(), self.page == p)
                     .tab_index(0)
-                    .role(gpui::Role::Button)
+                    .role(A11yRole::Button)
                     .aria_label(p.name())
                     .aria_selected(self.page == p)
                     .py_2()
@@ -171,7 +174,7 @@ impl gpui::Render for ControlCenter {
         };
         keyboard_group(div().relative())
             .when(
-                matches!(w.window_decorations(), gpui::Decorations::Client { .. })
+                matches!(w.window_decorations(), Decorations::Client { .. })
                     && !w.is_maximized()
                     && !w.is_fullscreen(),
                 |d| d.rounded_xl().overflow_hidden(),

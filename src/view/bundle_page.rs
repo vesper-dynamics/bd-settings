@@ -3,9 +3,15 @@ use bd_gui::{
     ActionAvailability, ButtonVariant, DesktopTheme, FontScale, Icon, TextField, action_button,
     col, note, row,
 };
+use bd_gui::{
+    prelude::*,
+    ui::{
+        AppContext, AsyncApp, Context, Div, Entity, ObjectFit, PathPromptOptions, RenderImage,
+        WindowHandle, div, img, px,
+    },
+};
 use bd_settings::{bundles, wallpaper};
 use bd_theme::{Theme, settings::ThemeStore};
-use gpui::{AppContext, Context, Div, Entity, PathPromptOptions, RenderImage, div, prelude::*, px};
 use std::{path::PathBuf, sync::Arc};
 
 pub struct BundlePanel {
@@ -291,10 +297,10 @@ impl ControlCenter {
                 );
             if let Some(image) = self.bundles.preview.clone() {
                 preview = preview.child(
-                    gpui::img(image)
+                    img(image)
                         .w_full()
                         .h(px(180.))
-                        .object_fit(gpui::ObjectFit::Contain),
+                        .object_fit(ObjectFit::Contain),
                 );
             } else {
                 preview = preview.child("Built-in wallpaper");
@@ -318,10 +324,7 @@ impl ControlCenter {
 
 /// Exercise the same GPUI handlers used by the buttons, with a dedicated store
 /// and synthetic files. No real settings/service effects are permitted.
-pub(crate) async fn private_flow(
-    handle: gpui::WindowHandle<ControlCenter>,
-    cx: &mut gpui::AsyncApp,
-) {
+pub(crate) async fn private_flow(handle: WindowHandle<ControlCenter>, cx: &mut AsyncApp) {
     let temp = tempfile::tempdir().expect("private directory");
     let store = ThemeStore::at(temp.path().join("settings.json"));
     if let Some(sample) = vesper_example() {
@@ -407,7 +410,7 @@ pub(crate) async fn private_flow(
         "PASS actual Control Center preview, explicit Apply, export, stale refusal and icon preference"
     );
 }
-async fn wait_flow(handle: gpui::WindowHandle<ControlCenter>, cx: &mut gpui::AsyncApp) {
+async fn wait_flow(handle: WindowHandle<ControlCenter>, cx: &mut AsyncApp) {
     for _ in 0..150 {
         if !handle.update(cx, |v, _, _| v.bundles.busy).unwrap() {
             return;
