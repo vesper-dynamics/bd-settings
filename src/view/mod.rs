@@ -19,12 +19,13 @@ use bd_gui::{
     },
 };
 use bd_settings::{
-    backend, display,
-    model::{Intent, Sink, Snapshot},
-    network,
+    display,
+    model::{Outcome, Output, Request, Snapshot},
+    services::{self, Services},
+    shortcuts, wallpaper,
 };
-use bd_settings::{shortcuts, wallpaper};
-use std::collections::BTreeMap;
+use bd_system::{Authorization, Error, audio};
+use std::{collections::BTreeMap, sync::Arc};
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum Page {
@@ -125,12 +126,16 @@ pub struct ControlCenter {
     pub refresh: Entity<TextField>,
     pub vrr: bool,
     /// Latest volume asked for and its output, until the system confirms it.
-    pub wanted_volume: Option<(Sink, u8)>,
+    pub wanted_volume: Option<(audio::Id, u8)>,
+    /// What the services say now.
     pub sample: Snapshot,
-    pub pending: Option<Intent>,
+    /// `None` for a fixture, which changes nothing.
+    services: Option<Arc<Services>>,
+    pub pending: Option<Request>,
     pub defaults: default_apps_page::DefaultApps,
-    pub networks: Result<Vec<network::Network>, &'static str>,
+    /// A network is being joined or looked for, which can take a minute.
     pub wifi_busy: bool,
+    pub wifi: system_pages::WifiPanel,
     pub shortcut_state: Result<shortcuts::Loaded, String>,
     pub shortcut_fields: BTreeMap<String, Entity<TextField>>,
     pub pending_shortcuts: Option<shortcuts::Plan>,
@@ -167,6 +172,7 @@ impl ControlCenter {
             || self.wallpaper.staged()
             || self.shortcuts_edited(cx)
             || self.input.edited(cx)
+            || self.wifi.edited(cx)
             || changed(
                 self.theme_draft != self.theme_before,
                 self.theme_draft == bd_gui::active_theme(),
@@ -205,14 +211,11 @@ impl ControlCenter {
             vrr: false,
             wanted_volume: None,
             sample: Snapshot::default(),
+            services: None,
             pending: None,
             defaults: Default::default(),
-            networks: if fixture {
-                Ok(network::fixture())
-            } else {
-                Err("Choose Scan to find Wi-Fi networks")
-            },
             wifi_busy: false,
+            wifi: system_pages::WifiPanel::new(cx),
             shortcut_state: Err("Reading compositor schema…".into()),
             shortcut_fields: BTreeMap::new(),
             pending_shortcuts: None,
@@ -227,67 +230,63 @@ impl ControlCenter {
         }
         if fixture {
             view.displays = display::fixture();
-            view.accept(bd_settings::model::fixture(), cx);
+            view.sample = bd_settings::model::fixture();
             view.accept_shortcuts(Ok(shortcuts::Loaded::synthetic()), cx);
         } else {
+            view.follow_services(cx);
             view.refresh(false, cx);
-            if page == Page::Connectivity {
-                view.refresh_wifi(false, cx);
-            }
         }
         view
     }
-    pub fn refresh_wifi(&mut self, scan: bool, cx: &mut Context<Self>) {
-        if self.fixture || self.wifi_busy {
-            return;
-        }
-        self.wifi_busy = true;
-        cx.spawn(async move |weak, cx| {
-            let result = cx
-                .background_executor()
-                .spawn(async move { network::list(scan) })
-                .await;
-            let _ = weak.update(cx, |v, cx| {
-                v.networks = result;
-                v.wifi_busy = false;
-                cx.notify();
-            });
-        })
-        .detach();
-        cx.notify();
-    }
-    pub fn join_wifi(&mut self, target: network::Network, cx: &mut Context<Self>) {
-        if self.fixture || self.wifi_busy || target.active {
-            return;
-        }
-        self.wifi_busy = true;
-        cx.spawn(async move |weak, cx| {
-            if target.protected() {
-                panel::uncover(&weak, cx).await;
+    fn follow_services(&mut self, cx: &mut Context<Self>) {
+        let services = match Services::start() {
+            Ok(services) => Arc::new(services),
+            Err(error) => {
+                self.status = format!("System controls are unavailable: {error}");
+                return;
             }
-            let (result, list) = cx
-                .background_executor()
-                .spawn(async move { (network::join(&target), network::list(false)) })
+        };
+        let mut state = services.state();
+        self.services = Some(services);
+        cx.spawn(async move |weak, cx| {
+            while state.changed().await.is_ok() {
+                let sample = state.borrow_and_update().clone();
+                let shown = weak.update(cx, |view, cx| {
+                    view.sample = sample;
+                    cx.notify();
+                });
+                if shown.is_err() {
+                    return;
+                }
+            }
+        })
+        .detach();
+    }
+    /// Ask a service once, then say how it went. Only if the system wants the
+    /// person to authenticate, Settings moves out of the way and asks again.
+    fn ask(
+        &self,
+        request: Request,
+        done: impl FnOnce(&mut Self, Result<Outcome, Error>, &mut Context<Self>) + 'static,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(services) = self.services.clone() else {
+            return;
+        };
+        cx.spawn(async move |weak, cx| {
+            let mut result = services
+                .request(request.clone(), Authorization::Silent)
                 .await;
-            let _ = weak.update(cx, |v, cx| {
-                v.wifi_busy = false;
-                v.networks = list;
-                v.status = match result {
-                    Ok(network::Join::Connected) => "Connected to Wi-Fi.".into(),
-                    Ok(network::Join::PromptOpened) => {
-                        "Complete the NetworkManager prompt, then refresh.".into()
-                    }
-                    Err(e) => e.into(),
-                };
+            if result == Err(Error::AuthenticationRequired) {
+                panel::uncover(&weak, cx).await;
+                result = services.request(request, Authorization::Interactive).await;
+            }
+            let _ = weak.update(cx, |view, cx| {
+                done(view, result, cx);
                 cx.notify();
             });
         })
         .detach();
-        cx.notify();
-    }
-
-    fn accept(&mut self, sample: Snapshot, cx: &mut Context<Self>) {
-        self.sample = sample;
         cx.notify();
     }
     pub fn refresh(&mut self, show_status: bool, cx: &mut Context<Self>) {
@@ -304,19 +303,11 @@ impl ControlCenter {
         }
         self.busy = true;
         cx.spawn(async move |weak, cx| {
-            let (sample, displays, shortcuts, wallpaper) = cx
+            let (displays, shortcuts, wallpaper) = cx
                 .background_executor()
-                .spawn(async move {
-                    (
-                        backend::read(),
-                        display::discover(),
-                        shortcuts::load(),
-                        wallpaper::saved(),
-                    )
-                })
+                .spawn(async move { (display::discover(), shortcuts::load(), wallpaper::saved()) })
                 .await;
             let _ = weak.update(cx, |view, cx| {
-                view.accept(sample, cx);
                 view.displays = displays;
                 view.connector = 0;
                 view.resolution = 0;
@@ -333,7 +324,7 @@ impl ControlCenter {
         .detach();
         cx.notify();
     }
-    pub fn review(&mut self, pending: Intent, w: &mut Window, cx: &mut Context<Self>) {
+    pub fn review(&mut self, pending: Request, w: &mut Window, cx: &mut Context<Self>) {
         if self.busy
             || self.pending.is_some()
             || self.pending_shortcuts.is_some()
@@ -358,86 +349,91 @@ impl ControlCenter {
         if self.fixture || self.busy {
             return;
         }
-        let Some(intent) = self.pending.take() else {
+        let Some(request) = self.pending.take() else {
             return;
         };
         self.modal.close(w, cx);
-        self.run_intent(intent, cx);
+        self.run(request, cx);
     }
-    /// Reversible audio adjustments are deliberate at the control itself.
-    pub fn apply_audio_now(&mut self, intent: Intent, cx: &mut Context<Self>) {
-        if self.fixture
-            || self.busy
-            || self.modal.is_open()
-            || !matches!(intent, Intent::Mute { .. } | Intent::DefaultSink { .. })
-        {
+    /// The output that sound plays through, with its exact device.
+    pub fn output(&self) -> Option<&Output> {
+        let outputs = self.sample.outputs.as_ref()?.as_ref().ok()?;
+        outputs.iter().find(|output| output.is_default)
+    }
+    /// Things that are easily undone happen at once, at the control itself.
+    pub fn act(&mut self, request: Request, cx: &mut Context<Self>) {
+        if !self.busy && !self.modal.is_open() {
+            self.run(request, cx);
+        }
+    }
+    fn run(&mut self, request: Request, cx: &mut Context<Self>) {
+        if self.services.is_none() {
             return;
         }
-        self.run_intent(intent, cx);
+        self.busy = true;
+        let success = request.done();
+        let done =
+            move |view: &mut Self, result: Result<Outcome, Error>, cx: &mut Context<Self>| {
+                view.busy = false;
+                view.status = match result {
+                    Ok(_) => success,
+                    Err(error) => services::explain(&error),
+                };
+                view.send_volume(cx);
+            };
+        self.ask(request, done, cx);
     }
     /// Follow the slider. While one change is being applied, only the newest
     /// value waits, so a drag never queues up stale volumes.
     pub fn set_volume(&mut self, value: u8, cx: &mut Context<Self>) {
-        if self.fixture || self.modal.is_open() {
+        if self.services.is_none() || self.modal.is_open() {
             return;
         }
-        if let Some(audio) = &self.sample.audio {
-            self.wanted_volume = Some((audio.default.clone(), value));
+        if let Some(device) = self.output().and_then(|output| output.device.as_ref()) {
+            self.wanted_volume = Some((device.id, value));
             self.send_volume(cx);
             cx.notify();
         }
     }
     fn send_volume(&mut self, cx: &mut Context<Self>) {
-        if self.busy {
-            return;
-        }
-        let (Some((sink, value)), Some(expected)) = (&self.wanted_volume, &self.sample.audio)
-        else {
-            self.wanted_volume = None;
+        let (false, Some((id, value))) = (self.busy, self.wanted_volume) else {
             return;
         };
-        if *sink != expected.default || expected.volume == u16::from(*value) {
+        let shown = self.output().and_then(|output| {
+            let device = output.device.as_ref()?;
+            (device.id == id).then_some(output.volume)
+        });
+        // An output that was replaced is left alone.
+        if shown.is_none_or(|volume| volume == u16::from(value)) {
             self.wanted_volume = None;
             return;
         }
-        let (expected, value) = (expected.clone(), *value);
-        self.run_intent(Intent::Volume { expected, value }, cx);
-    }
-    fn run_intent(&mut self, intent: Intent, cx: &mut Context<Self>) {
         self.busy = true;
-        let volume = match intent {
-            Intent::Volume { value, .. } => Some(value),
-            _ => None,
-        };
-        cx.spawn(async move |weak, cx| {
-            let (result, sample) = cx
-                .background_executor()
-                .spawn(async move {
-                    let result = backend::apply(&intent);
-                    let sample=backend::read();
-                    let result=result.and_then(|()|if intent.applied(&sample) { Ok(()) } else { Err("Change requested, but not confirmed. Refresh to check actual state.") });
-                    (result, sample)
-                })
-                .await;
-            let _ = weak.update(cx, |v, cx| {
-                v.accept(sample, cx);
-                v.busy = false;
-                if v.wanted_volume.as_ref().map(|(_, value)| *value) == volume {
-                    v.wanted_volume = None;
-                } else {
-                    v.send_volume(cx);
+        let done =
+            move |view: &mut Self, result: Result<Outcome, Error>, cx: &mut Context<Self>| {
+                view.busy = false;
+                let newest = view.wanted_volume == Some((id, value));
+                match result {
+                    // The slider itself shows the new volume, also before the watch.
+                    Ok(_) => view.show_volume(id, value),
+                    Err(error) if newest => view.status = services::explain(&error),
+                    Err(_) => {}
                 }
-                v.status = match result {
-                    // The slider itself shows the new volume.
-                    Ok(()) if volume.is_some() => String::new(),
-                    Ok(()) => "Updated.".into(),
-                    Err(e) => e.into(),
-                };
-                if v.page==Page::Connectivity {v.refresh_wifi(false,cx);}
-                cx.notify();
-            });
-        })
-        .detach();
-        cx.notify();
+                if newest {
+                    view.wanted_volume = None;
+                } else {
+                    view.send_volume(cx);
+                }
+            };
+        self.ask(Request::Volume(id, value), done, cx);
+    }
+    fn show_volume(&mut self, id: audio::Id, value: u8) {
+        if let Some(Ok(outputs)) = &mut self.sample.outputs {
+            for output in outputs {
+                if output.device.as_ref().is_some_and(|d| d.id == id) {
+                    output.volume = value.into();
+                }
+            }
+        }
     }
 }

@@ -558,13 +558,14 @@ dependencies = [
 
 [[package]]
 name = "bd-desktop"
-version = "0.5.1"
+version = "0.6.0"
 dependencies = [
  "bd-collaboration",
  "bd-context",
  "bd-gui",
  "bd-search",
  "bd-session",
+ "bd-system",
  "bd-theme",
  "futures-channel",
  "image",
@@ -573,6 +574,7 @@ dependencies = [
  "serde",
  "serde_json",
  "smallvec",
+ "tokio",
  "wayland-client",
  "wayland-protocols",
  "zbus 5.19.0",
@@ -592,7 +594,7 @@ dependencies = [
 
 [[package]]
 name = "bd-gui"
-version = "0.8.0"
+version = "0.8.1"
 dependencies = [
  "accesskit",
  "bd-theme",
@@ -620,7 +622,7 @@ dependencies = [
 
 [[package]]
 name = "bd-session"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "rustix",
  "serde",
@@ -629,16 +631,29 @@ dependencies = [
 
 [[package]]
 name = "bd-settings"
-version = "0.5.0"
+version = "0.7.0"
 dependencies = [
  "bd-desktop",
  "bd-fetch",
  "bd-gui",
+ "bd-system",
  "bd-theme",
  "image",
  "serde",
  "serde_json",
  "tempfile",
+ "tokio",
+]
+
+[[package]]
+name = "bd-system"
+version = "0.1.1"
+dependencies = [
+ "futures-util",
+ "serde",
+ "serde_json",
+ "tokio",
+ "zbus 5.19.0",
 ]
 
 [[package]]
@@ -5086,8 +5101,20 @@ dependencies = [
  "pin-project-lite",
  "signal-hook-registry",
  "socket2",
+ "tokio-macros",
  "tracing",
  "windows-link 0.101.0",
+]
+
+[[package]]
+name = "tokio-macros"
+version = "2.7.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "78773a2a397f451582ce068015985c33193cf6dea8b74d2a639fe457b2f07b0e"
+dependencies = [
+ "proc-macro2",
+ "quote",
+ "syn 3.0.10",
 ]
 
 [[package]]
@@ -6453,6 +6480,7 @@ dependencies = [
  "rustix",
  "serde",
  "serde_repr",
+ "tokio",
  "tracing",
  "uds_windows",
  "uuid",

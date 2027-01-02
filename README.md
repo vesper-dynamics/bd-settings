@@ -56,12 +56,12 @@ cargo build --locked
   Start a session with `--input-profile /absolute/file.json` to use it.
   Existing files are never overwritten; nested sessions leave native-only
   mouse options off. No current seat or Plasma settings change.
-- **Audio** — list PipeWire/WirePlumber output devices, show the active default
-  sink's volume and mute state, review a change to its volume, mute or default
-  output. Explicit Apply verifies the reviewed device identity again.
-- **Connectivity** — NetworkManager connectivity and hardware/software Wi-Fi
-  radio state, BlueZ adapter power. Review then apply deliberate radio
-  changes through normal system policy; no pairing or silent elevation.
+- **Audio** — output devices, volume, mute and the default output, changed at
+  once and followed as other programs change them.
+- **Connectivity** — join, save and forget Wi-Fi networks, with the password
+  typed in the page; connect and disconnect known Bluetooth devices. Switching a
+  radio, disconnecting or forgetting is reviewed first. No pairing or silent
+  elevation.
 - **Shortcuts** — inspect the actual compositor-defined action/key schema,
   edit a draft, reject conflicts, review the changed bindings, and Apply
   only after bd-compositor validates and normalizes that set. Saves
@@ -78,20 +78,19 @@ from advertised sysfs modes. The typed startup rate and VRR are checked later
 by the native compositor before use; no display effect is applied by Settings.
 Do not use a display launch command in a running graphical session.
 
-The application uses `wpctl list`, inspect and get-volume where available,
-and the system bus via `busctl` with activation and interactive authorization
-disabled. No service manager is invoked, package installed, or host settings changed
-on startup. Audio/network actions affect the relevant live service across
-sessions, including Plasma; every effect requires a deliberate review and
-Apply. Read-only status can be refreshed independently. An unavailable or
-changed target is refused, and a timed-out write is not replayed. The app
-does not store device identities, addresses or service responses.
+Sound, Wi-Fi and Bluetooth go through
+[bd-system](https://github.com/vesper-dynamics/bd-system), which starts no
+service. Their actions affect the live service across sessions, including
+Plasma. An action reaches the device that was shown or fails, and is never
+repeated by itself. A Wi-Fi password goes only to NetworkManager. The app does
+not store device identities, addresses or service responses.
 
 ## Verify
 
 `./scripts/check` checks formatting, strict Clippy, tests, documentation,
-desktop metadata, and each of the eight headless synthetic settings pages.
+desktop metadata, and each of the headless synthetic settings pages.
 `./scripts/visual-smoke` renders an isolated private Wayland fixture.
+`./scripts/sound-smoke` and `./scripts/connectivity-smoke` use stand-in services.
 No actual host control is exercised. Read-only fixtures are also available
 with `bd-settings --fixture appearance` (or bundles, wallpaper, display, input, audio, connectivity,
 shortcuts).

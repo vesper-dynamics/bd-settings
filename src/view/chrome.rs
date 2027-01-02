@@ -64,9 +64,6 @@ impl ControlCenter {
                             v.taskbar.update(cx, |taskbar, cx| taskbar.refresh(cx));
                         } else {
                             v.refresh(true, cx);
-                            if v.page == Page::Connectivity {
-                                v.refresh_wifi(false, cx);
-                            }
                             if v.page == Page::DefaultApps {
                                 v.refresh_defaults(cx);
                             }
@@ -98,8 +95,8 @@ impl ControlCenter {
             return self.shortcut_dialog(plan, cx);
         }
         self.modal.dialog("Apply reviewed change?",540.,col().gap_3()
-            .child(self.pending.as_ref().map_or(String::new(),|i|i.description()))
-            .child("This affects the live system service, not just the Baby Dragon window. The observed target is checked again before Apply.")
+            .child(self.pending.as_ref().map_or(String::new(),|request|request.description()))
+            .child("This affects the live system service, not just the Baby Dragon window. Something that was replaced meanwhile is left alone.")
             .child(row().justify_end().child(action_button("cancel","Cancel",ButtonVariant::Secondary,ActionAvailability::Ready,cx.listener(|v,_,w,cx|v.cancel(w,cx))))
                 .child(action_button("apply","Apply",ButtonVariant::Primary,if self.fixture{ActionAvailability::Disabled}else{ActionAvailability::Ready}, cx.listener(|v,_,w,cx|v.apply(w,cx))))),
             cx.listener(|v,_,w,cx|v.cancel(w,cx)))
@@ -107,6 +104,7 @@ impl ControlCenter {
 }
 impl Render for ControlCenter {
     fn render(&mut self, w: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        self.wifi.focus_form(w, cx);
         if self.modal.is_open() {
             return div()
                 .relative()
@@ -148,9 +146,7 @@ impl Render for ControlCenter {
                     .on_click(cx.listener(move |v, _, _, cx| {
                         v.page = p;
                         v.wanted_volume = None;
-                        if p == Page::Connectivity {
-                            v.refresh_wifi(false, cx);
-                        }
+                        v.wifi.close(cx);
                         if p == Page::DefaultApps {
                             v.refresh_defaults(cx);
                         }

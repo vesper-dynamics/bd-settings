@@ -1,219 +1,274 @@
-//! Pure reviewed intents, identity checks and a disposable synthetic fixture.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Sink {
-    pub id: u32,
-    pub serial: u64,
-    pub name: String,
-}
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Audio {
-    pub default: Sink,
-    pub volume: u16,
-    pub muted: bool,
-    pub sinks: Vec<Sink>,
-}
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Wifi {
-    pub owner: String,
-    pub enabled: bool,
-    pub hardware_enabled: bool,
-}
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Bluetooth {
-    pub owner: String,
-    pub path: String,
-    /// Retained only in memory for stale-target refusal. Never shown or logged.
-    pub address: String,
-    pub powered: bool,
-}
-#[derive(Clone, Default)]
+//! What the service pages show, and what a person can ask for there.
+//!
+//! Everything shown keeps the exact bd-system object it came from. An action
+//! names that object, so one that was replaced meanwhile is left alone. A
+//! fixture has none, and can therefore change nothing.
+use bd_system::{
+    audio::{self, Direction},
+    bluetooth,
+    network::{self, Connectivity, Password, Remember, Security},
+};
+
+/// `None` until the service has answered, and why it cannot be used.
+pub type State<T> = Option<Result<T, String>>;
+
+#[derive(Clone, Debug, Default, PartialEq)]
 pub struct Snapshot {
-    pub audio: Option<Audio>,
-    pub wifi: Option<Wifi>,
-    pub connectivity: Option<String>,
-    pub bluetooth: Vec<Bluetooth>,
+    pub outputs: State<Vec<Output>>,
+    pub wifi: State<Wifi>,
+    pub bluetooth: State<Bluetooth>,
 }
-#[derive(Clone)]
-pub enum Intent {
-    Volume { expected: Audio, value: u8 },
-    Mute { expected: Audio },
-    DefaultSink { expected: Audio, target: Sink },
-    Wifi { expected: Wifi },
-    Bluetooth { expected: Bluetooth },
+/// A sound output.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Output {
+    pub name: String,
+    pub volume: u16,
+    pub is_muted: bool,
+    pub is_default: bool,
+    pub device: Option<audio::Device>,
 }
-impl Intent {
+#[derive(Clone, Debug, PartialEq)]
+pub struct Wifi {
+    pub is_enabled: bool,
+    pub is_switch_on: bool,
+    /// How far the connection reaches.
+    pub reach: &'static str,
+    pub points: Vec<Point>,
+}
+/// A Wi-Fi network in reach, by its best access point.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Point {
+    pub name: String,
+    pub strength: u8,
+    pub security: Security,
+    pub is_active: bool,
+    pub access_point: Option<network::AccessPoint>,
+}
+impl Point {
+    pub fn protection(&self) -> &'static str {
+        match self.security {
+            Security::Open => "Open",
+            Security::EnhancedOpen => "Open, encrypted",
+            Security::Wep => "WEP, not supported",
+            Security::Personal => "WPA2",
+            Security::Wpa3Personal => "WPA3",
+            Security::Enterprise => "Needs an account, not supported",
+        }
+    }
+    pub fn can_join(&self) -> bool {
+        !matches!(self.security, Security::Wep | Security::Enterprise)
+    }
+}
+#[derive(Clone, Debug, PartialEq)]
+pub struct Bluetooth {
+    pub adapters: Vec<Adapter>,
+    /// Paired devices only.
+    pub devices: Vec<Device>,
+}
+#[derive(Clone, Debug, PartialEq)]
+pub struct Adapter {
+    pub is_powered: bool,
+    pub adapter: Option<bluetooth::Adapter>,
+}
+#[derive(Clone, Debug, PartialEq)]
+pub struct Device {
+    pub name: String,
+    pub is_connected: bool,
+    pub battery: Option<u8>,
+    pub device: Option<bluetooth::Device>,
+}
+
+impl From<audio::Snapshot> for Snapshot {
+    fn from(now: audio::Snapshot) -> Self {
+        let outputs = now.devices.into_iter();
+        let outputs = outputs.filter(|device| device.direction == Direction::Output);
+        let outputs = outputs.map(|device| Output {
+            name: device.description.clone(),
+            volume: device.volume.map_or(0, |v| v.percent().round() as u16),
+            is_muted: device.is_muted.unwrap_or(false),
+            is_default: device.is_default,
+            device: Some(device),
+        });
+        Self {
+            outputs: Some(Ok(outputs.collect())),
+            ..Self::default()
+        }
+    }
+}
+impl From<network::Snapshot> for Wifi {
+    fn from(now: network::Snapshot) -> Self {
+        let mut points: Vec<Point> = Vec::new();
+        // Strongest first, so the first of a network is its best.
+        for found in now.access_points {
+            let is_known = points.iter().any(|known| {
+                known.access_point.as_ref().is_some_and(|known| {
+                    known.ssid == found.ssid
+                        && known.interface == found.interface
+                        && known.security == found.security
+                })
+            });
+            if is_known || found.ssid.as_bytes().is_empty() {
+                continue;
+            }
+            points.push(Point {
+                name: found.ssid.to_string(),
+                strength: found.strength_percent,
+                security: found.security,
+                is_active: found.is_active,
+                access_point: Some(found),
+            });
+        }
+        Self {
+            is_enabled: now.is_wifi_enabled,
+            is_switch_on: now.is_wifi_switch_on,
+            reach: match now.connectivity {
+                Connectivity::Full => "Online",
+                Connectivity::Limited => "Limited",
+                Connectivity::Portal => "Sign-in needed",
+                Connectivity::None => "No internet",
+                Connectivity::Unknown => "Unknown",
+            },
+            points,
+        }
+    }
+}
+impl From<bluetooth::Snapshot> for Bluetooth {
+    fn from(now: bluetooth::Snapshot) -> Self {
+        let adapters = now.adapters.into_iter().map(|adapter| Adapter {
+            is_powered: adapter.is_powered,
+            adapter: Some(adapter),
+        });
+        let paired = now.devices.into_iter().filter(|device| device.is_paired);
+        Self {
+            adapters: adapters.collect(),
+            devices: paired
+                .map(|device| Device {
+                    name: device.name.clone(),
+                    is_connected: device.is_connected,
+                    battery: device.battery_percent,
+                    device: Some(device),
+                })
+                .collect(),
+        }
+    }
+}
+
+/// One change a person asked for.
+#[derive(Clone, Debug)]
+pub enum Request {
+    Volume(audio::Id, u8),
+    Mute(audio::Id, bool),
+    DefaultOutput(audio::Device),
+    Wifi(bool),
+    Scan,
+    /// Use the saved network, or join a new one. Without a needed password the
+    /// answer is [`Outcome::NeedsPassword`].
+    Join(network::AccessPoint, Option<(Password, Remember)>),
+    /// Delete what is saved about this network.
+    Forget(network::AccessPoint),
+    Bluetooth(bluetooth::Adapter, bool),
+    Connect(bluetooth::Device),
+    Disconnect(bluetooth::Device),
+}
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Outcome {
+    Done,
+    /// Nothing was done: the network is new and protected.
+    NeedsPassword,
+    /// The network is saved with a password that is not accepted now.
+    SavedPasswordRefused,
+}
+impl Request {
+    /// What to review before it happens.
     pub fn description(&self) -> String {
         match self {
-            Self::Volume { expected, value } => format!(
-                "Change {} from {}% to {value}%.",
-                expected.default.name, expected.volume
+            Self::Wifi(true) => "Turn Wi-Fi on for the whole computer. \
+                NetworkManager may reconnect saved networks."
+                .into(),
+            Self::Wifi(false) => "Turn Wi-Fi off for the whole computer. \
+                Wireless connections end."
+                .into(),
+            Self::Bluetooth(_, true) => "Turn Bluetooth on. Known devices may reconnect.".into(),
+            Self::Bluetooth(_, false) => {
+                "Turn Bluetooth off. Connected devices, also a mouse or keyboard, disconnect."
+                    .into()
+            }
+            Self::Disconnect(device) => format!(
+                "Disconnect {}. Make sure you can still control the computer.",
+                device.name
             ),
-            Self::Mute { expected } => format!(
-                "{} {}.",
-                if expected.muted { "Unmute" } else { "Mute" },
-                expected.default.name
+            Self::Forget(point) => format!(
+                "Forget {} and its saved password. Connecting again asks for it.",
+                point.ssid
             ),
-            Self::DefaultSink { target, .. } => format!(
-                "Make {} the default output device. Current streams may not follow.",
-                target.name
-            ),
-            Self::Wifi { expected } => format!(
-                "Turn Wi-Fi {} system-wide. {}.",
-                if expected.enabled { "off" } else { "on" },
-                if expected.enabled {
-                    "Wireless connections may be disconnected"
-                } else {
-                    "NetworkManager may reconnect configured networks"
-                }
-            ),
-            Self::Bluetooth { expected } => format!(
-                "Turn Bluetooth {} for {}. {}.",
-                if expected.powered { "off" } else { "on" },
-                expected.path.rsplit('/').next().unwrap_or("adapter"),
-                if expected.powered {
-                    "Connected devices may disconnect"
-                } else {
-                    "Devices may reconnect"
-                }
-            ),
+            request => request.done(),
         }
     }
-    /// Confirm the requested post-state against a fresh read, never just exit status.
-    pub fn applied(&self, current: &Snapshot) -> bool {
+    /// What to say when it worked.
+    pub fn done(&self) -> String {
         match self {
-            Self::Volume { expected, value } => current
-                .audio
-                .as_ref()
-                .is_some_and(|a| a.default == expected.default && a.volume == u16::from(*value)),
-            Self::Mute { expected } => current
-                .audio
-                .as_ref()
-                .is_some_and(|a| a.default == expected.default && a.muted != expected.muted),
-            Self::DefaultSink { target, .. } => {
-                current.audio.as_ref().is_some_and(|a| &a.default == target)
+            // The controls themselves show these.
+            Self::Volume(..) | Self::Mute(..) => String::new(),
+            Self::DefaultOutput(device) => format!("Sound plays through {}.", device.description),
+            Self::Wifi(on) => format!("Wi-Fi is {}.", if *on { "on" } else { "off" }),
+            Self::Scan => "Looked for networks.".into(),
+            Self::Join(point, _) => format!("Connected to {}.", point.ssid),
+            Self::Forget(point) => format!("{} is no longer saved.", point.ssid),
+            Self::Bluetooth(_, on) => {
+                format!("Bluetooth is {}.", if *on { "on" } else { "off" })
             }
-            Self::Wifi { expected } => current
-                .wifi
-                .as_ref()
-                .is_some_and(|w| w.owner == expected.owner && w.enabled != expected.enabled),
-            Self::Bluetooth { expected } => current.bluetooth.iter().any(|b| {
-                b.owner == expected.owner
-                    && b.path == expected.path
-                    && b.address == expected.address
-                    && b.powered != expected.powered
-            }),
-        }
-    }
-    /// Never apply against an unavailable, replaced or stale target.
-    pub fn validate(&self, current: &Snapshot) -> bool {
-        match self {
-            Self::Volume { expected, value } => {
-                *value <= 100
-                    && current.audio.as_ref().is_some_and(|a| {
-                        a.default == expected.default
-                            && a.volume == expected.volume
-                            && a.muted == expected.muted
-                    })
-            }
-            Self::Mute { expected } => current.audio.as_ref().is_some_and(|a| {
-                a.default == expected.default
-                    && a.volume == expected.volume
-                    && a.muted == expected.muted
-            }),
-            Self::DefaultSink { expected, target } => {
-                target != &expected.default
-                    && expected.sinks.contains(target)
-                    && current
-                        .audio
-                        .as_ref()
-                        .is_some_and(|a| a.default == expected.default && a.sinks.contains(target))
-            }
-            Self::Wifi { expected } => {
-                expected.hardware_enabled && current.wifi.as_ref() == Some(expected)
-            }
-            Self::Bluetooth { expected } => current.bluetooth.contains(expected),
+            Self::Connect(device) => format!("{} is connected.", device.name),
+            Self::Disconnect(device) => format!("{} is disconnected.", device.name),
         }
     }
 }
 
+/// Synthetic state for pictures and tests: never real names.
 pub fn fixture() -> Snapshot {
-    let output = Sink {
-        id: 50,
-        serial: 111,
-        name: "Speakers · Studio".into(),
+    let output = |name: &str, volume, is_default| Output {
+        name: name.into(),
+        volume,
+        is_muted: false,
+        is_default,
+        device: None,
+    };
+    let point = |name: &str, strength, security, is_active| Point {
+        name: name.into(),
+        strength,
+        security,
+        is_active,
+        access_point: None,
+    };
+    let device = |name: &str, is_connected, battery| Device {
+        name: name.into(),
+        is_connected,
+        battery,
+        device: None,
     };
     Snapshot {
-        audio: Some(Audio {
-            default: output.clone(),
-            volume: 65,
-            muted: false,
-            sinks: vec![
-                output,
-                Sink {
-                    id: 70,
-                    serial: 222,
-                    name: "Headphones · USB".into(),
-                },
+        outputs: Some(Ok(vec![
+            output("Speakers · Studio", 65, true),
+            output("Headphones · USB", 40, false),
+        ])),
+        wifi: Some(Ok(Wifi {
+            is_enabled: true,
+            is_switch_on: true,
+            reach: "Online",
+            points: vec![
+                point("Studio Wi-Fi", 91, Security::Personal, true),
+                point("Guest", 62, Security::Open, false),
+                point("Workshop", 44, Security::Wpa3Personal, false),
             ],
-        }),
-        wifi: Some(Wifi {
-            owner: ":1.12".into(),
-            enabled: true,
-            hardware_enabled: true,
-        }),
-        connectivity: Some("Online".into()),
-        bluetooth: vec![Bluetooth {
-            owner: ":1.13".into(),
-            path: "/org/bluez/hci0".into(),
-            address: "00:00:00:00:00:00".into(),
-            powered: true,
-        }],
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    #[test]
-    fn reviewed_effect_rejects_changes_in_identity_or_observed_value() {
-        let original = fixture();
-        let audio = original.audio.clone().unwrap();
-        let v = Intent::Volume {
-            expected: audio.clone(),
-            value: 80,
-        };
-        assert!(v.validate(&original));
-        assert!(
-            !Intent::Volume {
-                expected: audio.clone(),
-                value: 101
-            }
-            .validate(&original)
-        );
-        let mut other = original.clone();
-        other.audio.as_mut().unwrap().default.serial += 1;
-        assert!(!v.validate(&other));
-        other = original.clone();
-        other.audio.as_mut().unwrap().volume += 1;
-        assert!(!v.validate(&other));
-        let default = Intent::DefaultSink {
-            expected: audio.clone(),
-            target: audio.sinks[1].clone(),
-        };
-        assert!(default.validate(&original));
-        other.audio.as_mut().unwrap().sinks[1].serial += 1;
-        assert!(!default.validate(&other));
-        let wifi = Intent::Wifi {
-            expected: original.wifi.clone().unwrap(),
-        };
-        assert!(wifi.validate(&original));
-        other.wifi.as_mut().unwrap().owner = ":1.55".into();
-        assert!(!wifi.validate(&other));
-        let bt = Intent::Bluetooth {
-            expected: original.bluetooth[0].clone(),
-        };
-        assert!(bt.validate(&original));
-        other.bluetooth[0].address = "11:22:33:44:55:66".into();
-        assert!(!bt.validate(&other));
+        })),
+        bluetooth: Some(Ok(Bluetooth {
+            adapters: vec![Adapter {
+                is_powered: true,
+                adapter: None,
+            }],
+            devices: vec![
+                device("Headphones", true, Some(80)),
+                device("Keyboard", false, None),
+            ],
+        })),
     }
 }

@@ -299,6 +299,7 @@ impl Store {
             .map_err(|_| "Cannot open shortcut lock.")?;
         lock.try_lock()
             .map_err(|_| "Shortcut configuration is busy.")?;
+        let _lock = Locked(lock);
         if self.read()?.as_deref() != expected {
             return Err("Shortcut file changed. Refresh and review again.".into());
         }
@@ -318,6 +319,15 @@ impl Store {
             let _ = dir.sync_all();
         }
         Ok(())
+    }
+}
+
+/// Unlocks when dropped. Closing the file is not enough: a helper that is being
+/// started at that moment holds a copy of it, and with it the lock.
+struct Locked(File);
+impl Drop for Locked {
+    fn drop(&mut self) {
+        let _ = self.0.unlock();
     }
 }
 

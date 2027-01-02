@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Drag the real Sound slider against a stand-in `wpctl`."""
+"""Drag the real Sound slider against a stand-in sound server."""
 from pathlib import Path
 import sys
 import time
@@ -7,23 +7,13 @@ import time
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "bd-testkit"))
 from bd_testkit import run, wait
 
-WPCTL = """#!/bin/sh
-state=/tmp/bd-testkit/files
-case "$*" in
-    'list audio sinks') printf '42\\tFixture speakers\\taudio/sink\\t*\\n';;
-    'inspect 42') printf '  * object.serial = "101"\\n  * media.class = "Audio/Sink"\\n  * node.name = "Fixture speakers"\\n';;
-    'get-volume 42') printf 'Volume: %s\\n' "$(cat "$state/volume")";;
-    # Slower than a pointer, as a busy real service would be.
-    'set-volume -l 1.0 42 '*) sleep .08; printf '%s' "$5" > "$state/volume"; printf '%s\\n' "$5" >> "$state/log";;
-    *) exit 1;;
-esac
-"""
-
-
 def test(kit):
-    kit.command("wpctl", WPCTL)
-    volume, log = kit.write(kit.files / "volume", "0.30"), kit.write(kit.files / "log", "")
-    level = lambda: round(float(volume.read_text()) * 100)
+    sound = kit.sound()
+    kit.write(sound / "volume", "0.30")
+    # Slower than a pointer, as a busy real service would be.
+    kit.write(sound / "slow", ".08")
+    level = lambda: round(float((sound / "volume").read_text()) * 100)
+    watchers = lambda: [p for p in Path("/proc").glob("[0-9]*/cmdline") if b"pw-dump\0-m" in p.read_bytes()]
     desktop = kit.desktop()
     desktop.app("bd-settings", "--page", "audio")
     window, = desktop.windows(1)
@@ -34,13 +24,26 @@ def test(kit):
     window.drag((400, 211), (1040, 211))
     wait(lambda: level() == 88, "the released value, 88")
     time.sleep(0.6)
-    values = log.read_text().split()
-    assert level() == 88 and values[-1] == "0.88", ("an older value was applied last", values)
+    values = [line.split()[-1] for line in (sound / "log").read_text().splitlines()]
+    assert level() == 88 and values[-1] == "0.8800", ("an older value was applied last", values)
     assert 2 < len(values) < 12, ("expected the newest values only", values)
 
     # Straying above and past the track still follows, and stops at the end.
     window.drag((1000, 211), (1200, 100))
     wait(lambda: level() == 100, "a drag beyond the end to reach 100")
+
+    # Another program's change shows by itself, and so does the end of the server.
+    before = window.image("full", (250, 190, 1160, 230)).tobytes()
+    (sound / "volume").write_text("0.10")
+    wait(lambda: window.image("changed", (250, 190, 1160, 230)).tobytes() != before, "the new volume on screen")
+    (sound / "absent").touch()
+    time.sleep(0.5)
+    window.image("absent")
+    (sound / "absent").unlink()
+    wait(watchers, "the sound server to be followed again")
+    desktop.control("close", id=window.id)
+    desktop.windows(0)
+    wait(lambda: not watchers(), "Settings to take its helper along")
 
 
 run(test, {"bd-settings": ["bd-settings"]})

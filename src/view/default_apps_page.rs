@@ -1,11 +1,11 @@
 //! Which app opens what. Picking an app in the open list saves it at once.
 use super::{ControlCenter, section};
+use bd_desktop::file_associations::{self, App, Choice, KINDS, Kind};
 use bd_gui::{Icon, Role, col, color, icon_view, list_row, note, row};
 use bd_gui::{
     prelude::*,
     ui::{Context, Div, div, px},
 };
-use bd_settings::default_apps::{self, App, Choice, Kind};
 
 #[derive(Default)]
 pub struct DefaultApps {
@@ -26,10 +26,28 @@ fn icon(kind: &Kind) -> Icon {
         _ => Icon::Document,
     }
 }
+/// Synthetic choices for pictures and tests.
+fn fixture() -> Vec<Choice> {
+    let app = |name: &str| App {
+        id: format!("{name}.desktop"),
+        name: name.into(),
+    };
+    KINDS
+        .into_iter()
+        .map(|kind| Choice {
+            kind,
+            current: (kind.name != "Email").then(|| app("Sample")),
+            apps: match kind.name {
+                "Email" => vec![],
+                _ => vec![app("Another"), app("Sample")],
+            },
+        })
+        .collect()
+}
 impl ControlCenter {
     pub fn refresh_defaults(&mut self, cx: &mut Context<Self>) {
         if self.fixture {
-            self.defaults.choices = default_apps::fixture();
+            self.defaults.choices = fixture();
             self.defaults.open = Some(0);
         } else if !self.defaults.busy {
             self.read_defaults(None, cx);
@@ -39,17 +57,18 @@ impl ControlCenter {
     fn read_defaults(&mut self, chosen: Option<(Kind, App)>, cx: &mut Context<Self>) {
         self.defaults.busy = true;
         cx.spawn(async move |weak, cx| {
-            let (status, choices) = cx
-                .background_executor()
-                .spawn(async move {
-                    let status =
-                        chosen.map(|(kind, app)| match default_apps::choose(&kind, &app.id) {
-                            Ok(()) => format!("{}: now {}.", kind.name, app.name),
-                            Err(error) => format!("{}: {error}.", kind.name),
+            let (status, choices) =
+                cx.background_executor()
+                    .spawn(async move {
+                        let status = chosen.map(|(kind, app)| {
+                            match file_associations::choose(&kind, &app.id) {
+                                Ok(()) => format!("{}: now {}.", kind.name, app.name),
+                                Err(error) => format!("{}: {error}.", kind.name),
+                            }
                         });
-                    (status, default_apps::load())
-                })
-                .await;
+                        (status, file_associations::load())
+                    })
+                    .await;
             let _ = weak.update(cx, |view, cx| {
                 view.defaults.busy = false;
                 view.defaults.choices = choices;

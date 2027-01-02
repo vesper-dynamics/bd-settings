@@ -1,14 +1,12 @@
 # Ownership and effects
 
 - `model`: reviewed typed intent, expected identity/state and validation.
-- `backend`: read-only observations, bounded literal-argv commands, and
-  mutations available solely via a reviewed intent. Output nodes are identified
-  by numeric PipeWire ID, serial and name; default and observed volume/mute are
-  rechecked. NetworkManager/BlueZ calls target unique D-Bus service owners,
-  and BlueZ additionally checks adapter path, address and power state.
-  The D-Bus call never requests interactive authorization. State comparison is
-  optimistic revalidation, not an OS transaction or a guarantee against a
-  concurrent external service change between check and apply. No auto-retry.
+- `services`: follows sound, network and Bluetooth through bd-system on one worker
+  and hands it actions. bd-system checks the target and whether the action worked;
+  the page shows the answer in words. An action asks silently first. Only when the
+  service wants a password does the panel step aside and ask again interactively.
+  Nothing is retried by itself. A typed Wi-Fi password leaves the field when it is
+  sent and is never logged or stored here.
 - `shortcuts`: query the owning compositor's headless schema, check local
   drafts against advertised actions/keys, review changes, then feed a private
   temporary file to its authoritative validator. Require the normalized config
@@ -27,9 +25,9 @@
   Directory inode is pinned through publication and existing destinations
   are refused even on collision. Native mouse acceleration remains optional.
   No settings or running input device is changed by the export.
-- `default_apps`: what opens links, files and folders. `xdg-mime` reads and writes, the
-  result is read back, and only apps declaring a type are offered. The terminal list
-  belongs to `bd_desktop::default_terminal`. Plasma ignores that one.
+- Default apps shows what opens links, files and folders. Finding and changing it
+  belongs to `bd_desktop::file_associations`, and the terminal to
+  `bd_desktop::default_terminal`. Plasma ignores the terminal list.
 - `display`: reuse bd-fetch connected displays; validate connector/device and
   advertised resolution, parse explicitly typed refresh; construct literal
   native-session argv. No live modeset, fake config or display persistence.
@@ -40,10 +38,8 @@
   a read-only snapshot. Modal review rechecks stale target after confirmation.
   Synthetic fixtures never use live services or settings writes.
 
-Service query output is bounded to 64 KiB per command with a fixed timeout,
-no shell interpretation and no stderr logs. The displayed audio names are
-local observations, never persisted. Bluetooth addresses are only retained
-in memory to distinguish adapter identity, never shown. Wi-Fi/adapter
+The displayed device names are local observations, never persisted. Bluetooth
+addresses are never shown. Wi-Fi/adapter
 operations may affect other sessions and are clearly labeled system-wide.
 The existing owner of a real setting must expose a real contract before
 Control Center claims to edit it.

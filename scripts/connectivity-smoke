@@ -1,0 +1,74 @@
+#!/usr/bin/env python3
+"""Join Wi-Fi and use Bluetooth in the real window, against stand-in services."""
+from pathlib import Path
+import sys
+import time
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "bd-testkit"))
+from bd_testkit import run, wait
+
+MANAGER = "/org/freedesktop/NetworkManager", "org.freedesktop.NetworkManager"
+HEADSET = "/org/bluez/hci0/dev_02_00_00_00_00_02", "org.bluez.Device1"
+# In the window, from its top left corner.
+WIFI_SWITCH, HEADSET_BUTTON, CAFE_BUTTON = (668, 210), (1162, 227), (1155, 405)
+APPLY = (812, 452)
+
+
+def test(kit):
+    kit.sound()
+    system = kit.system(password="right password 1")
+    desktop = kit.desktop()
+    desktop.app("bd-settings", "--page", "connectivity")
+    window, = desktop.windows(1)
+    time.sleep(1.5)
+    window.image("start")
+
+    def asked(*expected):
+        seen = []
+        wait(lambda: seen.extend(system.asked()) or seen == list(expected), f"{expected}, not {seen}")
+        time.sleep(0.5)
+
+    # A new protected network asks, and its form is ready to type into.
+    window.click(*CAFE_BUTTON)
+    time.sleep(1)
+    assert system.asked() == []
+    desktop.type("wrong password")
+    window.image("form")
+    desktop.key("enter")
+    asked("network join Cafe wrong password", "network Delete")
+    window.image("refused")
+    desktop.key("ctrl+a")
+    desktop.type("right password 1")
+    desktop.key("enter")
+    asked("network join Cafe right password", "network Save")
+    window.image("joined")
+
+    window.click(*HEADSET_BUTTON)
+    asked("bluetooth Connect dev_02_00_00_00_00_02")
+    assert system.get("bluetooth", *HEADSET, "Connected")
+    window.image("headset")
+
+    # A switch for the whole computer is reviewed first.
+    window.click(*WIFI_SWITCH)
+    window.image("review")
+    assert system.asked() == []
+    window.click(*APPLY)
+    asked("network WirelessEnabled=False")
+    window.image("off")
+    system.mode("network", "deny")
+    window.click(*WIFI_SWITCH)
+    time.sleep(0.5)
+    window.click(*APPLY)
+    time.sleep(1)
+    window.image("denied")
+    assert system.asked() == [] and not system.get("network", *MANAGER, "WirelessEnabled")
+
+    system.stop("network")
+    system.stop("bluetooth")
+    time.sleep(1)
+    window.image("stopped")
+    for log in kit.logs.glob("*.log"):
+        assert "password 1" not in log.read_text(errors="replace"), f"a password is in {log.name}"
+
+
+run(test, {"bd-settings": ["bd-settings"]})
