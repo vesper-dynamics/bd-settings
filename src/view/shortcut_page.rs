@@ -22,7 +22,7 @@ impl ControlCenter {
                     .unwrap_or_default();
                 let name = shortcuts::label(action).to_owned();
                 let field = cx.new(move |cx| {
-                    TextField::new(name, "Super+Key", current, 32, cx)
+                    TextField::try_new(name, "Super+Key", current, 32, cx)
                         .expect("bounded shortcut field")
                 });
                 cx.observe(&field, |_, _, cx| cx.notify()).detach();

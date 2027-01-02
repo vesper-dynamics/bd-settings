@@ -54,14 +54,14 @@ fn main() {
     let passed = std::rc::Rc::new(std::cell::Cell::new(false));
     let done = passed.clone();
     let mut app = bd_gui::runtime::RuntimeApp::new()
-        .headless(headless)
-        .shutdown(if panel.is_some() {
+        .with_headless(headless)
+        .with_shutdown(if panel.is_some() {
             bd_gui::runtime::ShutdownPolicy::Explicit
         } else {
             bd_gui::runtime::ShutdownPolicy::SingleWindow
         });
     if fixture {
-        app = app.theme_preview(bd_gui::DesktopTheme::Dark);
+        app = app.with_theme_preview(bd_gui::DesktopTheme::Dark);
     }
     app.run(move |cx: &mut App| {
         if let Some(request) = panel {

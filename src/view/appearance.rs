@@ -98,7 +98,7 @@ impl ControlCenter {
                             cx.listener(|v, _, _, cx| {
                                 if !v.fixture
                                     && v.theme_before == bd_gui::active_theme()
-                                    && bd_gui::choose_shared_theme(cx, v.theme_draft)
+                                    && bd_gui::choose_shared_theme(cx, v.theme_draft).is_ok()
                                 {
                                     v.status =
                                         "Palette change requested; apps update after save.".into();
@@ -113,7 +113,7 @@ impl ControlCenter {
                 )
                 .child(palettes)
                 .when_some(sync_error, |d, error| {
-                    d.child(bd_gui::banner(error, Role::Error))
+                    d.child(bd_gui::banner(error.to_string(), Role::Error))
                 })
                 .when(
                     self.theme_before != active && self.theme_draft != active,
@@ -213,7 +213,7 @@ impl ControlCenter {
                         cx.listener(|v, _, _, cx| {
                             if !v.fixture
                                 && v.scale_before == bd_gui::active_font_scale()
-                                && bd_gui::choose_shared_font_scale(cx, v.scale_draft)
+                                && bd_gui::choose_shared_font_scale(cx, v.scale_draft).is_ok()
                             {
                                 v.status =
                                     "Text size change requested; apps update after save.".into();

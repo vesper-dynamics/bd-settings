@@ -31,7 +31,7 @@ impl InputPanel {
             .iter()
             .map(|&(name, placeholder, value, limit)| {
                 let f = cx.new(|cx| {
-                    TextField::new(name, placeholder, value, limit, cx).expect("valid field")
+                    TextField::try_new(name, placeholder, value, limit, cx).expect("valid field")
                 });
                 cx.observe(&f, |_, _, cx| cx.notify()).detach();
                 f

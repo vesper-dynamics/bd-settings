@@ -28,7 +28,7 @@ pub struct BundlePanel {
 impl BundlePanel {
     pub fn new(fixture: bool, cx: &mut Context<ControlCenter>) -> Self {
         let field = |cx: &mut Context<ControlCenter>, label, hint, value| {
-            cx.new(|cx| TextField::new(label, hint, value, 4096, cx).expect("valid field"))
+            cx.new(|cx| TextField::try_new(label, hint, value, 4096, cx).expect("valid field"))
         };
         let source = field(
             cx,

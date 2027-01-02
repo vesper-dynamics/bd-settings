@@ -10,7 +10,7 @@ mod shortcut_page;
 mod system_pages;
 mod wallpaper_page;
 use bd_fetch::graphics::Display;
-use bd_gui::{DesktopTheme, FontScale, Icon, TextField, interaction::ModalScope};
+use bd_gui::{DesktopTheme, FontScale, Icon, ModalScope, TextField};
 use bd_gui::{
     prelude::*,
     ui::{
@@ -148,8 +148,8 @@ pub fn open_window(
 ) -> Task<UiResult<WindowHandle<ControlCenter>>> {
     let mut options = bd_gui::AppWindowSpec::standard("org.babydragon.settings")
         .expect("valid Settings window")
-        .transparent(true)
-        .options(cx, None);
+        .with_transparent(true)
+        .options(cx);
     if let (Some(size), Some(WindowBounds::Windowed(bounds))) = (size, &mut options.window_bounds) {
         bounds.size = size;
     }
@@ -177,8 +177,8 @@ impl ControlCenter {
             )
     }
     pub fn new(page: Page, fixture: bool, cx: &mut Context<Self>) -> Self {
-        let refresh =
-            cx.new(|cx| TextField::new("Refresh rate", "Hz", "60", 16, cx).expect("valid field"));
+        let refresh = cx
+            .new(|cx| TextField::try_new("Refresh rate", "Hz", "60", 16, cx).expect("valid field"));
         cx.observe(&refresh, |_, _, cx| cx.notify()).detach();
         let wallpaper = wallpaper_page::WallpaperPanel::new(fixture, cx);
         cx.observe(&wallpaper.path, |view, field, cx| {

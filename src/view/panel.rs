@@ -273,7 +273,7 @@ impl Render for Grown {
             self.extent.retarget(1., duration(cx), now);
         }
         let extent = self.extent.value(now).clamp(0., 1.);
-        if self.extent.moving(now) {
+        if self.extent.is_moving(now) {
             window.request_animation_frame();
         }
         // Fade in over quick settings, which leaves once it is covered.

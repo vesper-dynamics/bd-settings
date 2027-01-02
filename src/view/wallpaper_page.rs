@@ -39,7 +39,7 @@ pub(super) fn render_image(mut pixels: image::RgbaImage) -> Arc<RenderImage> {
 impl WallpaperPanel {
     pub fn new(fixture: bool, cx: &mut Context<ControlCenter>) -> Self {
         let path = cx.new(|cx| {
-            TextField::new(
+            TextField::try_new(
                 "Absolute wallpaper image path",
                 "/home/.../wallpaper.png",
                 "",

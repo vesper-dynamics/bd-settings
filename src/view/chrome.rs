@@ -9,15 +9,13 @@ use bd_gui::{
 };
 use bd_gui::{
     prelude::*,
-    ui::{
-        A11yRole, Context, Decorations, Div, MouseButton, MouseDownEvent, Render, Window, div, px,
-    },
+    ui::{A11yRole, Context, Div, MouseButton, MouseDownEvent, Render, Window, div, px},
 };
 
 impl ControlCenter {
     fn chrome(&self, w: &Window, cx: &mut Context<Self>) -> Div {
         let panel = self.place == Place::Panel;
-        let client = !panel && matches!(w.window_decorations(), Decorations::Client { .. });
+        let client = !panel && bd_gui::is_client_decorated(w);
         let grip = cx.listener(|_, e: &MouseDownEvent, _, cx| cx.emit(Ask::Grip(e.position)));
         let grip = std::rc::Rc::new(grip);
         let title_grip = grip.clone();
@@ -174,9 +172,7 @@ impl Render for ControlCenter {
         };
         keyboard_group(div().relative())
             .when(
-                matches!(w.window_decorations(), Decorations::Client { .. })
-                    && !w.is_maximized()
-                    && !w.is_fullscreen(),
+                bd_gui::is_client_decorated(w) && !w.is_maximized() && !w.is_fullscreen(),
                 |d| d.rounded_xl().overflow_hidden(),
             )
             .size_full()
