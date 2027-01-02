@@ -539,7 +539,7 @@ dependencies = [
 
 [[package]]
 name = "bd-collaboration"
-version = "0.5.0"
+version = "0.6.0"
 dependencies = [
  "serde",
  "serde_json",
@@ -547,7 +547,7 @@ dependencies = [
 
 [[package]]
 name = "bd-context"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "bd-praxis",
  "bd-search",
@@ -558,7 +558,7 @@ dependencies = [
 
 [[package]]
 name = "bd-desktop"
-version = "0.5.0"
+version = "0.5.1"
 dependencies = [
  "bd-collaboration",
  "bd-context",
@@ -603,7 +603,7 @@ dependencies = [
 
 [[package]]
 name = "bd-praxis"
-version = "0.5.0"
+version = "0.6.0"
 dependencies = [
  "serde",
 ]
