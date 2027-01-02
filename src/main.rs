@@ -61,7 +61,7 @@ fn main() {
             bd_gui::runtime::ShutdownPolicy::SingleWindow
         });
     if fixture {
-        app = app.with_theme_preview(bd_gui::DesktopTheme::Dark);
+        app = app.with_theme_preview(bd_gui::product_default_theme());
     }
     app.run(move |cx: &mut App| {
         if let Some(request) = panel {
