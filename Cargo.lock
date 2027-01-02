@@ -564,6 +564,7 @@ dependencies = [
  "bd-context",
  "bd-gui",
  "bd-search",
+ "bd-session",
  "bd-theme",
  "futures-channel",
  "image",
@@ -615,6 +616,15 @@ dependencies = [
  "nucleo-matcher",
  "regex",
  "strsim",
+]
+
+[[package]]
+name = "bd-session"
+version = "0.2.0"
+dependencies = [
+ "rustix",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]
